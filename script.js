@@ -154,6 +154,7 @@
   }
 
   const thinkingWordEl = $("#thinkingWord");
+  const thinkingShuffleBtn = $("#thinkingShuffle");
   const shuffledWords = shuffle(data.thinkingWords || ["Thinking"]);
   let wordIdx = 0;
 
@@ -167,12 +168,26 @@
     }, reducedMotion ? 0 : 140);
   }
 
-  if (thinkingWordEl) {
-    thinkingWordEl.textContent = `${shuffledWords[0]}…`;
+  let wordTimer = null;
+  function startWordTimer() {
+    clearInterval(wordTimer);
     if (!reducedMotion) {
-      setInterval(() => showThinkingWord(wordIdx + 1), 2400);
+      wordTimer = setInterval(() => showThinkingWord(wordIdx + 1), 2400);
     }
   }
+
+  if (thinkingWordEl) {
+    thinkingWordEl.textContent = `${shuffledWords[0]}…`;
+    startWordTimer();
+  }
+
+  thinkingShuffleBtn?.addEventListener("click", () => {
+    showThinkingWord(wordIdx + 1);
+    startWordTimer();
+    thinkingShuffleBtn.classList.remove("pulse");
+    void thinkingShuffleBtn.offsetWidth;
+    thinkingShuffleBtn.classList.add("pulse");
+  });
 
   const timerEl = $("#thinkingTimer");
   let elapsed = 0;
@@ -374,8 +389,17 @@
   const navLinks = $$(".nav-links a");
   const sections = navLinks.map((a) => $(a.getAttribute("href"))).filter(Boolean);
   if ("IntersectionObserver" in window && sections.length) {
+    const updateTopNav = () => {
+      if (window.scrollY < 260) {
+        navLinks.forEach((a) => a.classList.remove("active"));
+      }
+    };
     const navIo = new IntersectionObserver(
       (entries) => {
+        if (window.scrollY < 260) {
+          navLinks.forEach((a) => a.classList.remove("active"));
+          return;
+        }
         entries.forEach((e) => {
           if (e.isIntersecting) {
             const id = `#${e.target.id}`;
@@ -386,6 +410,8 @@
       { rootMargin: "-35% 0px -55% 0px" }
     );
     sections.forEach((s) => navIo.observe(s));
+    window.addEventListener("scroll", updateTopNav, { passive: true });
+    updateTopNav();
   }
 
   // ---------- Ctrl+K / ⌘K Command Palette ----------
@@ -494,6 +520,150 @@
       cmd?.run();
     }
   });
+
+  // ---------- Cursor-Tracking Card Spotlight (#1) ----------
+  const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
+  if (hasFinePointer && !reducedMotion) {
+    const spotSelector = ".project-card, .cap-card, .stack-card, .timeline-item, .contact-card";
+    document.addEventListener("pointermove", (e) => {
+      const card = e.target.closest?.(spotSelector);
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    });
+  }
+
+  // ---------- Micro-3D Tilt on arun.py (#5) ----------
+  const editorCard = $(".editor-card");
+  if (editorCard && hasFinePointer && !reducedMotion) {
+    editorCard.addEventListener("pointermove", (e) => {
+      const r = editorCard.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      editorCard.style.transform = `rotateX(${(-py * 4.5).toFixed(2)}deg) rotateY(${(px * 4.5).toFixed(2)}deg)`;
+    });
+    editorCard.addEventListener("pointerleave", () => {
+      editorCard.style.transform = "rotateX(0deg) rotateY(0deg)";
+    });
+  }
+
+  // ---------- Magnetic Hovering Sparkles Backdrop ----------
+  const sparkleCanvas = $("#sparkleCanvas");
+  if (sparkleCanvas && !reducedMotion) {
+    const sCtx = sparkleCanvas.getContext("2d");
+    const palette = ["#5eead4", "#38bdf8", "#818cf8"];
+    let sw = 0;
+    let sh = 0;
+    let particles = [];
+    const mouse = { x: -9999, y: -9999, vx: 0, vy: 0, lastX: null, lastY: null, active: false };
+
+    const initSparkles = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sw = window.innerWidth;
+      sh = window.innerHeight;
+      sparkleCanvas.width = sw * dpr;
+      sparkleCanvas.height = sh * dpr;
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = Math.max(65, Math.min(140, Math.round((sw * sh) / 14600)));
+      particles = Array.from({ length: count }, (_, i) => {
+        const hx = Math.random() * sw;
+        const hy = Math.random() * sh;
+        return {
+          x: hx,
+          y: hy,
+          hx,
+          hy,
+          vx: 0,
+          vy: 0,
+          r: 0.7 + Math.random() * 1.1,
+          phase: Math.random() * Math.PI * 2,
+          driftSpeed: 0.0005 + Math.random() * 0.0006,
+          driftAmp: 10 + Math.random() * 14,
+          alpha: 0.34 + Math.random() * 0.44,
+          color: palette[i % palette.length]
+        };
+      });
+    };
+
+    initSparkles();
+    let resizeRaf = null;
+    window.addEventListener("resize", () => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(initSparkles);
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (mouse.lastX !== null) {
+        mouse.vx = Math.max(-18, Math.min(18, e.clientX - mouse.lastX));
+        mouse.vy = Math.max(-18, Math.min(18, e.clientY - mouse.lastY));
+      }
+      mouse.lastX = e.clientX;
+      mouse.lastY = e.clientY;
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    });
+
+    window.addEventListener("pointerleave", () => {
+      mouse.active = false;
+      mouse.lastX = null;
+      mouse.lastY = null;
+    });
+
+    const tickSparkles = (t) => {
+      sCtx.clearRect(0, 0, sw, sh);
+      const isLight = root.getAttribute("data-theme") === "light";
+      const alphaMult = isLight ? 0.62 : 1;
+
+      mouse.vx *= 0.9;
+      mouse.vy *= 0.9;
+
+      for (const p of particles) {
+        // Calm figure-8 hover around home anchor (no constant upward rising)
+        const targetX = p.hx + Math.cos(t * p.driftSpeed + p.phase) * p.driftAmp;
+        const targetY = p.hy + Math.sin(t * p.driftSpeed * 1.15 + p.phase) * p.driftAmp;
+
+        p.vx += (targetX - p.x) * 0.009;
+        p.vy += (targetY - p.y) * 0.009;
+
+        // Magnetic pull + velocity follow (strength 5 from approved preview)
+        if (mouse.active) {
+          const dx = mouse.x - p.x;
+          const dy = mouse.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const radius = 180;
+          if (dist < radius && dist > 1) {
+            const pull = Math.pow(1 - dist / radius, 1.35);
+            const dir = dist > 30 ? 1 : -0.3;
+            p.vx += (dx / dist) * pull * 0.44 * dir + mouse.vx * pull * 0.08;
+            p.vy += (dy / dist) * pull * 0.44 * dir + mouse.vy * pull * 0.08;
+          }
+        }
+
+        p.vx *= 0.9;
+        p.vy *= 0.9;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        const twinkle = 0.62 + 0.38 * Math.sin(t * 0.0025 + p.phase);
+        sCtx.save();
+        sCtx.globalAlpha = p.alpha * twinkle * alphaMult;
+        sCtx.fillStyle = p.color;
+        sCtx.shadowColor = p.color;
+        sCtx.shadowBlur = p.r * 4.5;
+        sCtx.beginPath();
+        sCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.restore();
+      }
+
+      requestAnimationFrame(tickSparkles);
+    };
+
+    requestAnimationFrame(tickSparkles);
+  }
 
   // ---------- Dynamic Year ----------
   const yearEl = $("#year");

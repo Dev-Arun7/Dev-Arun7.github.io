@@ -23,8 +23,9 @@
 <body>
   <a href="#main" class="skip-link">Skip to content</a>
 
-  <!-- Subtle dot grid + ambient radial glow backdrop -->
+  <!-- Subtle dot grid + cursor-reactive magnetic sparkles + ambient radial glow -->
   <div class="bg-grid" aria-hidden="true"></div>
+  <canvas class="sparkle-canvas" id="sparkleCanvas" aria-hidden="true"></canvas>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
 
@@ -192,13 +193,13 @@
             <div class="code-line"><span class="ln">11</span><span class="code">        <span class="kw">self</span><span class="op">.</span><span class="attr">roots</span> <span class="op">= [</span><span class="str">"IoT"</span><span class="op">,</span> <span class="str">"Arduino"</span><span class="op">,</span> <span class="str">"Sensors"</span><span class="op">,</span> <span class="str">"Hardware"</span><span class="op">]</span></span></div>
             <div class="code-line code-line-quote">
               <span class="ln">12</span>
-              <span class="code">        <span class="fn">print</span><span class="op">(</span><span class="str" id="typedQuote">"I don't just prompt AI. I build what makes it work."</span><span class="op">)</span><span class="quote-cursor" aria-hidden="true"></span></span>
+              <span class="code">        <span class="fn">print</span><span class="op">(</span><span class="str" id="typedQuote">"I don't just prompt AI. I build what makes it work."</span><span class="quote-cursor" aria-hidden="true"></span><span class="op">)</span></span>
             </div>
           </div>
 
           <!-- VS Code-style bottom status bar: Braille dots spinner + shuffled thinking words + CLI timer -->
           <div class="editor-status mono" id="thinkingBar" role="status" aria-live="off">
-            <div class="status-left">
+            <button type="button" class="status-left" id="thinkingShuffle" title="Click for next thinking word" aria-label="Next thinking word">
               <svg class="braille-spinner" id="brailleSpinner" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
                 <circle data-bit="1" cx="3" cy="2.5" r="1.65"></circle>
                 <circle data-bit="2" cx="3" cy="8" r="1.65"></circle>
@@ -208,7 +209,7 @@
                 <circle data-bit="32" cx="9" cy="13.5" r="1.65"></circle>
               </svg>
               <span class="thinking-word shimmer" id="thinkingWord">Architecting…</span>
-            </div>
+            </button>
             <div class="status-right">
               <span class="c-muted">· thinking ·</span>
               <span class="c-teal tabular" id="thinkingTimer">00:00</span>

@@ -132,20 +132,29 @@ code {
 .bg-grid {
   position: fixed;
   inset: 0;
-  z-index: -2;
+  z-index: -3;
   pointer-events: none;
   background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 28px 28px;
-  opacity: 0.32;
+  opacity: 0.28;
 }
-html[data-theme="light"] .bg-grid { opacity: 0.48; }
+html[data-theme="light"] .bg-grid { opacity: 0.42; }
+
+.sparkle-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
 
 .bg-glow {
   position: fixed;
   border-radius: 999px;
   filter: blur(110px);
   pointer-events: none;
-  z-index: -1;
+  z-index: -2;
   opacity: 0.14;
 }
 .bg-glow-1 {
@@ -364,6 +373,7 @@ html[data-theme="light"] .btn-primary { color: #ffffff; }
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 44px;
   align-items: center;
+  perspective: 1200px;
 }
 
 .prompt-line {
@@ -448,6 +458,12 @@ html[data-theme="light"] .btn-primary { color: #ffffff; }
   box-shadow: var(--shadow-card);
   overflow: hidden;
   min-width: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.18s ease-out, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.editor-card:hover {
+  border-color: rgba(94, 234, 212, 0.35);
 }
 
 .editor-sweep {
@@ -635,6 +651,23 @@ html[data-theme="light"] .btn-primary { color: #ffffff; }
   align-items: center;
   gap: 10px;
   min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.status-left:hover {
+  background: rgba(94, 234, 212, 0.08);
+  border-color: rgba(94, 234, 212, 0.22);
+}
+.status-left.pulse {
+  animation: shufflePulse 0.38s ease;
 }
 
 .braille-spinner {
@@ -1328,6 +1361,57 @@ html[data-theme="light"] .pipeline-detail {
   transform: translateX(-50%) translateY(0);
 }
 
+/* ---------------- Cursor-Tracking Card Spotlight (#1) ---------------- */
+.project-card,
+.cap-card,
+.stack-card,
+.contact-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.project-card::after,
+.cap-card::after,
+.stack-card::after,
+.contact-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(94, 234, 212, 0.14),
+    rgba(129, 140, 248, 0.06) 42%,
+    transparent 74%
+  );
+  z-index: 0;
+}
+
+.project-card:hover::after,
+.cap-card:hover::after,
+.stack-card:hover::after,
+.contact-card:hover::after {
+  opacity: 1;
+}
+
+.project-card > *,
+.cap-card > *,
+.stack-card > *,
+.contact-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.timeline-item {
+  background-image: radial-gradient(
+    320px circle at var(--mx, -200px) var(--my, -200px),
+    rgba(94, 234, 212, 0.1),
+    transparent 70%
+  );
+}
+
 /* ---------------- Scroll Reveal ---------------- */
 .reveal {
   opacity: 0;
@@ -1362,6 +1446,10 @@ html[data-theme="light"] .pipeline-detail {
 }
 @keyframes dashMove {
   to { background-position: -18px 0; }
+}
+@keyframes shufflePulse {
+  0% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.45); }
+  100% { box-shadow: 0 0 0 10px rgba(94, 234, 212, 0); }
 }
 
 /* ---------------- Responsive ---------------- */
@@ -1433,4 +1521,10 @@ html[data-theme="light"] .pipeline-detail {
     background: none;
     color: var(--teal);
   }
+  .sparkle-canvas { display: none; }
+  .editor-card { transform: none !important; }
+  .project-card::after,
+  .cap-card::after,
+  .stack-card::after,
+  .contact-card::after { display: none; }
 }
