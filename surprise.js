@@ -1,5 +1,5 @@
 /* ============================================================
-   Arun Balakrishnan — Surprise ✦ Box (11 Randomized Activities)
+   Arun Balakrishnan — Surprise ✦ Box (9 Instant Activities)
    Zero dependencies · Shuffle-bag picker · localStorage best scores
    ============================================================ */
 
@@ -34,37 +34,56 @@
     return a;
   }
 
-  // Shared active cleanup callback so switching/closing stops all timers/RAFs/listeners
   let cleanupFn = null;
+  let isPaused = false;
+  let pauseHook = null;
   function setCleanup(fn) { cleanupFn = fn; }
+  function setPauseHook(fn) { pauseHook = fn; }
   function runCleanup() {
+    isPaused = false;
+    pauseHook = null;
     if (cleanupFn) {
       try { cleanupFn(); } catch {}
       cleanupFn = null;
     }
   }
 
+  // Reusable blurred Game Over overlay helper
+  function showGameOver(ov, title, scoreLine, onRestart) {
+    ov.innerHTML = `
+      <div class="sp-ov-title mono sp-red">${title}</div>
+      <div class="sp-ov-sub mono">${scoreLine}</div>
+      <button type="button" class="btn btn-primary btn-sm sp-restart-btn">Restart</button>`;
+    ov.hidden = false;
+    ov.style.display = "flex";
+    const btn = ov.querySelector(".sp-restart-btn");
+    btn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onRestart();
+    });
+  }
+
+  function hideOverlay(ov) {
+    ov.hidden = true;
+    ov.style.display = "none";
+  }
+
   // =========================================================================
-  // 1. FIREWALL BREAKOUT (window-wide mouse tracking)
+  // 1. FIREWALL BREAKOUT (starts instantly · window mouse · blur restart)
   // =========================================================================
   function mountBreakout(host) {
     const best0 = store.get("breakout-best", 0);
     host.innerHTML = `
       <div class="sp-hud mono">
         <div class="sp-stats">
-          <span>cleared: <strong id="brkSc" class="c-teal">0</strong></span>
+          <span>cleared: <strong id="brkSc" class="c-teal tabular">0</strong></span>
           <span>lives: <strong id="brkLv" class="sp-red">♥♥♥</strong></span>
-          <span>best: <strong id="brkBest" class="sp-indigo">${best0}</strong></span>
+          <span>best: <strong id="brkBest" class="sp-indigo tabular">${best0}</strong></span>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" id="brkStart">Start</button>
       </div>
       <div class="sp-stage sp-fill">
         <canvas id="brkCanvas" width="540" height="360" class="sp-canvas"></canvas>
-        <div class="sp-overlay" id="brkOv">
-          <div class="sp-ov-title mono c-teal">Firewall Breakout</div>
-          <div class="sp-ov-sub">Move mouse anywhere (or ← / →) to smash 500, 404, CORS &amp; BUG bricks.</div>
-          <div class="sp-ov-hint mono">click here or press Enter to start</div>
-        </div>
+        <div class="sp-overlay" id="brkOv" hidden></div>
       </div>`;
 
     const c = $("#brkCanvas", host), ctx = c.getContext("2d");
@@ -83,33 +102,18 @@
       }
     }
 
-    function drawStatic() {
-      ctx.fillStyle = "#0d1117";
-      ctx.fillRect(0, 0, c.width, c.height);
-      makeBricks();
-      for (const b of bricks) {
-        ctx.fillStyle = "#161b22"; ctx.strokeStyle = b.color; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = b.color; ctx.font = "11px monospace"; ctx.textAlign = "center";
-        ctx.fillText(b.label, b.x + b.w / 2, b.y + 14);
-      }
-      const g = ctx.createLinearGradient(padX, 0, padX + padW, 0);
-      g.addColorStop(0, "#5eead4"); g.addColorStop(1, "#818cf8");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(padX, c.height - 26, padW, 10, 5); ctx.fill();
-    }
-
     function start() {
       cancelAnimationFrame(raf);
       run = true; score = 0; lives = 3; padX = (c.width - padW) / 2;
       ball = { x: c.width / 2, y: c.height - 52, vx: 3.3 * (Math.random() < 0.5 ? 1 : -1), vy: -3.9, r: 6.5 };
       makeBricks();
-      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; ov.style.display = "none";
+      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; hideOverlay(ov);
       raf = requestAnimationFrame(tick);
     }
 
     function tick() {
       if (!run) return;
-      if (keys.l) padX = Math.max(0, padX - 7.5);
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
       if (keys.r) padX = Math.min(c.width - padW, padX + 7.5);
       ball.x += ball.vx; ball.y += ball.vy;
       if (ball.x < ball.r || ball.x > c.width - ball.r) ball.vx *= -1;
@@ -123,8 +127,8 @@
       if (ball.y > c.height + 12) {
         lives--; lvEl.textContent = "♥".repeat(Math.max(0, lives));
         if (lives <= 0) {
-          run = false; ov.style.display = "flex";
-          ov.innerHTML = `<div class="sp-ov-title mono sp-red">Game Over</div><div class="sp-ov-sub mono">cleared: ${score} · click Start to replay</div>`;
+          run = false;
+          showGameOver(ov, "Game Over", `cleared: ${score}`, start);
           return;
         }
         ball = { x: padX + padW / 2, y: c.height - 52, vx: 3.3 * (Math.random() < 0.5 ? 1 : -1), vy: -3.9, r: 6.5 };
@@ -157,7 +161,6 @@
       raf = requestAnimationFrame(tick);
     }
 
-    // Track cursor across the entire window so paddle never freezes outside canvas!
     const onMove = (e) => {
       const r = c.getBoundingClientRect();
       if (!r.width) return;
@@ -170,13 +173,10 @@
       if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
     };
     const onUp = (e) => { if (e.key === "ArrowLeft") keys.l = false; if (e.key === "ArrowRight") keys.r = false; };
-    $("#brkStart", host).addEventListener("click", start);
-    ov.addEventListener("click", () => { if (!run) start(); });
-    c.addEventListener("click", () => { if (!run) start(); });
     window.addEventListener("pointermove", onMove);
     document.addEventListener("keydown", onDown);
     document.addEventListener("keyup", onUp);
-    drawStatic();
+    start();
     setCleanup(() => {
       run = false; cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
@@ -186,26 +186,21 @@
   }
 
   // =========================================================================
-  // 2. TOKEN CATCH / DODGE BUGS (window-wide mouse tracking)
+  // 2. TOKEN CATCH / DODGE BUGS (starts instantly · window mouse · blur restart)
   // =========================================================================
   function mountCatch(host) {
     const best0 = store.get("catch-best", 0);
     host.innerHTML = `
       <div class="sp-hud mono">
         <div class="sp-stats">
-          <span>tokens: <strong id="ctSc" class="c-teal">0</strong></span>
+          <span>tokens: <strong id="ctSc" class="c-teal tabular">0</strong></span>
           <span>lives: <strong id="ctLv" class="sp-red">♥♥♥</strong></span>
-          <span>best: <strong id="ctBest" class="sp-indigo">${best0}</strong></span>
+          <span>best: <strong id="ctBest" class="sp-indigo tabular">${best0}</strong></span>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" id="ctStart">Start</button>
       </div>
       <div class="sp-stage sp-fill">
         <canvas id="ctCanvas" width="540" height="360" class="sp-canvas"></canvas>
-        <div class="sp-overlay" id="ctOv">
-          <div class="sp-ov-title mono c-teal">Token Catch / Dodge Bugs</div>
-          <div class="sp-ov-sub">Catch glowing teal tokens, dodge red bug diamonds.</div>
-          <div class="sp-ov-hint mono">click here or press Enter to start</div>
-        </div>
+        <div class="sp-overlay" id="ctOv" hidden></div>
       </div>`;
 
     const c = $("#ctCanvas", host), ctx = c.getContext("2d");
@@ -216,11 +211,12 @@
     function start() {
       cancelAnimationFrame(raf);
       run = true; padX = (c.width - padW) / 2; items = []; score = 0; lives = 3; sp = 0;
-      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; ov.style.display = "none";
+      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; hideOverlay(ov);
       raf = requestAnimationFrame(tick);
     }
     function tick() {
       if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
       if (keys.l) padX = Math.max(0, padX - 7);
       if (keys.r) padX = Math.min(c.width - padW, padX + 7);
       if (++sp >= Math.max(16, 34 - Math.floor(score / 4))) {
@@ -253,8 +249,8 @@
           if (it.bug) {
             lives--; lvEl.textContent = "♥".repeat(Math.max(0, lives));
             if (lives <= 0) {
-              run = false; ov.style.display = "flex";
-              ov.innerHTML = `<div class="sp-ov-title mono sp-red">Caught a bug!</div><div class="sp-ov-sub mono">tokens: ${score} · click Start to replay</div>`;
+              run = false;
+              showGameOver(ov, "Caught a bug!", `tokens: ${score}`, start);
               return;
             }
           } else {
@@ -280,13 +276,10 @@
       if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
     };
     const onUp = (e) => { if (e.key === "ArrowLeft") keys.l = false; if (e.key === "ArrowRight") keys.r = false; };
-    $("#ctStart", host).addEventListener("click", start);
-    ov.addEventListener("click", () => { if (!run) start(); });
-    c.addEventListener("click", () => { if (!run) start(); });
     window.addEventListener("pointermove", onMove);
     document.addEventListener("keydown", onDown);
     document.addEventListener("keyup", onUp);
-    ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+    start();
     setCleanup(() => {
       run = false; cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
@@ -296,26 +289,21 @@
   }
 
   // =========================================================================
-  // 3. BUG DEFENSE (window-wide mouse tracking)
+  // 3. BUG DEFENSE (starts instantly · window mouse · blur restart)
   // =========================================================================
   function mountDefense(host) {
     const best0 = store.get("defense-best", 0);
     host.innerHTML = `
       <div class="sp-hud mono">
         <div class="sp-stats">
-          <span>fixed: <strong id="dfSc" class="c-teal">0</strong></span>
+          <span>fixed: <strong id="dfSc" class="c-teal tabular">0</strong></span>
           <span>lives: <strong id="dfLv" class="sp-red">♥♥♥</strong></span>
-          <span>best: <strong id="dfBest" class="sp-indigo">${best0}</strong></span>
+          <span>best: <strong id="dfBest" class="sp-indigo tabular">${best0}</strong></span>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" id="dfStart">Start</button>
       </div>
       <div class="sp-stage sp-fill">
         <canvas id="dfCanvas" width="540" height="360" class="sp-canvas sp-crosshair"></canvas>
-        <div class="sp-overlay" id="dfOv">
-          <div class="sp-ov-title mono c-teal">Bug Defense</div>
-          <div class="sp-ov-sub">Move mouse anywhere (or ← / →). Auto-fires teal pulses at falling bugs!</div>
-          <div class="sp-ov-hint mono">click here or press Enter to start</div>
-        </div>
+        <div class="sp-overlay" id="dfOv" hidden></div>
       </div>`;
 
     const c = $("#dfCanvas", host), ctx = c.getContext("2d");
@@ -326,11 +314,12 @@
     function start() {
       cancelAnimationFrame(raf);
       run = true; ship = c.width / 2; bullets = []; bugs = []; score = 0; lives = 3; fr = 0;
-      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; ov.style.display = "none";
+      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; hideOverlay(ov);
       raf = requestAnimationFrame(tick);
     }
     function tick() {
       if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
       fr++;
       if (keys.l) ship = Math.max(18, ship - 6.5);
       if (keys.r) ship = Math.min(c.width - 18, ship + 6.5);
@@ -368,8 +357,8 @@
         if (g.y > c.height - 10) {
           bugs.splice(i, 1); lives--; lvEl.textContent = "♥".repeat(Math.max(0, lives));
           if (lives <= 0) {
-            run = false; ov.style.display = "flex";
-            ov.innerHTML = `<div class="sp-ov-title mono sp-red">Server Breached</div><div class="sp-ov-sub mono">bugs fixed: ${score} · click Start to replay</div>`;
+            run = false;
+            showGameOver(ov, "Server Breached", `bugs fixed: ${score}`, start);
             return;
           }
         }
@@ -389,13 +378,10 @@
       if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
     };
     const onUp = (e) => { if (e.key === "ArrowLeft") keys.l = false; if (e.key === "ArrowRight") keys.r = false; };
-    $("#dfStart", host).addEventListener("click", start);
-    ov.addEventListener("click", () => { if (!run) start(); });
-    c.addEventListener("click", () => { if (!run) start(); });
     window.addEventListener("pointermove", onMove);
     document.addEventListener("keydown", onDown);
     document.addEventListener("keyup", onUp);
-    ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+    start();
     setCleanup(() => {
       run = false; cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
@@ -405,7 +391,7 @@
   }
 
   // =========================================================================
-  // 4. TERMINAL SNAKE (wall wrap + random big bonus orb + ramping speed!)
+  // 4. TERMINAL SNAKE (starts instantly · wrap walls · bonus orb · ramping speed)
   // =========================================================================
   function mountSnake(host) {
     const best0 = store.get("snake-best", 0);
@@ -415,15 +401,10 @@
           <span>score: <strong id="snSc" class="c-teal tabular">0</strong></span>
           <span>best: <strong id="snBest" class="sp-indigo tabular">${best0}</strong></span>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" id="snStart">Start</button>
       </div>
       <div class="sp-stage sp-fill">
         <canvas id="snCanvas" width="320" height="320" class="sp-canvas"></canvas>
-        <div class="sp-overlay" id="snOv">
-          <div class="sp-ov-title mono c-teal">Terminal Snake</div>
-          <div class="sp-ov-sub">Walls wrap around! Grab small orbs (+1) &amp; big golden bonus orbs (+5). Only hitting yourself ends the run.</div>
-          <div class="sp-ov-hint mono">click here or press Enter to start</div>
-        </div>
+        <div class="sp-overlay" id="snOv" hidden></div>
       </div>
       <div class="sp-dpad">
         <button type="button" data-dir="left" class="btn btn-sm btn-secondary mono">←</button>
@@ -435,8 +416,7 @@
     const c = $("#snCanvas", host), ctx = c.getContext("2d");
     const ov = $("#snOv", host), scEl = $("#snSc", host), bestEl = $("#snBest", host);
     const CELL = 16, GRID = 20;
-    let snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
-    let dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 }, food = null, bonus = null;
+    let snake = [], dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 }, food = null, bonus = null;
     let score = 0, best = best0, run = false, stepTimer = null, eatenCount = 0;
 
     function randomFreeCell() {
@@ -466,16 +446,12 @@
       if (bonus) {
         const pulse = 1 + 0.14 * Math.sin(performance.now() * 0.012);
         ctx.save();
-        ctx.fillStyle = "#fbbf24";
-        ctx.shadowColor = "#fbbf24";
-        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#fbbf24"; ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 14;
         ctx.beginPath();
         ctx.arc(bonus.x * CELL + CELL / 2, bonus.y * CELL + CELL / 2, CELL * 0.44 * pulse, 0, Math.PI * 2);
         ctx.fill();
-        // Faint countdown ring
         const frac = Math.max(0, (bonus.expiresAt - performance.now()) / bonus.ttl);
-        ctx.strokeStyle = "#fbbf24";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(bonus.x * CELL + CELL / 2, bonus.y * CELL + CELL / 2, CELL * 0.62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
         ctx.stroke();
@@ -488,41 +464,35 @@
     }
 
     function scheduleNextStep() {
-      // Smoothly ramp speed up over time / score (135ms → 62ms)
       const delay = Math.max(62, 135 - Math.floor(score * 2.2));
       stepTimer = setTimeout(step, delay);
     }
 
     function step() {
       if (!run) return;
+      if (isPaused) { scheduleNextStep(); return; }
       dir = nextDir;
-      // Wrap cleanly through all 4 walls!
       const hx = (snake[0].x + dir.x + GRID) % GRID;
       const hy = (snake[0].y + dir.y + GRID) % GRID;
       const h = { x: hx, y: hy };
 
-      // Game over ONLY when hitting its own body
       if (snake.some((s) => s.x === h.x && s.y === h.y)) {
-        run = false; clearTimeout(stepTimer); ov.style.display = "flex";
-        ov.innerHTML = `<div class="sp-ov-title mono sp-red">Bit your own tail!</div><div class="sp-ov-sub mono">score: ${score} · click Start to replay</div>`;
+        run = false; clearTimeout(stepTimer);
+        showGameOver(ov, "Bit your own tail!", `score: ${score}`, start);
         return;
       }
 
       if (bonus && performance.now() >= bonus.expiresAt) bonus = null;
-
       snake.unshift(h);
       let grew = false;
       if (food && h.x === food.x && h.y === food.y) {
         score += 1; eatenCount++; grew = true;
         food = randomFreeCell();
-        // Spawn a big golden bonus bubble randomly (or every few regular eats)
         if (!bonus && (eatenCount % 4 === 0 || Math.random() < 0.25)) {
-          const bPos = randomFreeCell();
-          bonus = { ...bPos, ttl: 5500, expiresAt: performance.now() + 5500 };
+          bonus = { ...randomFreeCell(), ttl: 5500, expiresAt: performance.now() + 5500 };
         }
       } else if (bonus && h.x === bonus.x && h.y === bonus.y) {
-        score += 5; grew = true;
-        bonus = null;
+        score += 5; grew = true; bonus = null;
       }
 
       if (grew) {
@@ -541,31 +511,30 @@
       dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
       score = 0; eatenCount = 0; bonus = null; run = true;
       food = randomFreeCell();
-      scEl.textContent = "0"; ov.style.display = "none";
+      scEl.textContent = "0"; hideOverlay(ov);
       draw();
       scheduleNextStep();
     }
+
     function setDir(d) {
       if (!run) return;
       const m = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[d];
       if (m && (m.x !== -dir.x || m.y !== -dir.y)) nextDir = m;
     }
+
     const onKey = (e) => {
       if (e.key === "Enter" && !run) { e.preventDefault(); start(); return; }
       const m = { ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down", ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right" };
       if (m[e.key]) { e.preventDefault(); setDir(m[e.key]); }
     };
-    $("#snStart", host).addEventListener("click", start);
-    ov.addEventListener("click", () => { if (!run) start(); });
-    c.addEventListener("click", () => { if (!run) start(); });
     host.querySelectorAll("[data-dir]").forEach((b) => b.addEventListener("click", () => setDir(b.dataset.dir)));
     document.addEventListener("keydown", onKey);
-    draw();
+    start();
     setCleanup(() => { run = false; clearTimeout(stepTimer); document.removeEventListener("keydown", onKey); });
   }
 
   // =========================================================================
-  // 5. TYPING TEST (lowercase only + live speed & best ONLY at top)
+  // 5. TYPING TEST (Monkeytype style: single prompt, dim untyped, live WPM)
   // =========================================================================
   function mountTyping(host) {
     const phrases = [
@@ -587,32 +556,30 @@
         </div>
         <button type="button" class="btn btn-sm btn-secondary" id="tyNext">New text</button>
       </div>
-      <div class="sp-centered-stack" id="tyArea">
-        <div id="tyPrompt" class="sp-type-prompt mono" title="Click here and start typing"></div>
-        <textarea id="tyInput" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off"
-          placeholder="click anywhere above or here and start typing"
-          class="sp-type-input mono"></textarea>
-        <div id="tyStatus" class="sp-note mono">lowercase letters only · live speed updates as you type</div>
+      <div class="sp-stage sp-fill sp-typing-stage" id="tyArea">
+        <input id="tyInput" type="text" class="sp-mt-hidden" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Type the displayed text">
+        <div id="tyPrompt" class="sp-mt-prompt mono"></div>
+        <div class="sp-overlay" id="tyOv" hidden></div>
       </div>`;
 
-    const areaEl = $("#tyArea", host), promptEl = $("#tyPrompt", host), inputEl = $("#tyInput", host);
-    const wpmEl = $("#tyWpm", host), bestEl = $("#tyBest", host), statusEl = $("#tyStatus", host);
+    const areaEl = $("#tyArea", host), promptEl = $("#tyPrompt", host), inputEl = $("#tyInput", host), ov = $("#tyOv", host);
+    const wpmEl = $("#tyWpm", host), bestEl = $("#tyBest", host);
     let startAt = null, done = false, liveInt = null, best = best0;
 
-    function focusInput() {
-      if (!done) inputEl.focus();
-    }
+    function focusInput() { if (!done && !isPaused) inputEl.focus(); }
 
     function renderPrompt(val) {
       const target = phrases[idx];
       promptEl.innerHTML = [...target].map((ch, i) => {
-        if (i < val.length) return `<span class="${val[i] === ch ? "sp-ch-ok" : "sp-ch-bad"}">${ch}</span>`;
-        if (i === val.length) return `<span class="sp-ch-cur">${ch}</span>`;
-        return `<span class="sp-ch-dim">${ch}</span>`;
+        const safe = ch === " " ? " " : ch;
+        if (i < val.length) return `<span class="${val[i] === ch ? "sp-ch-ok" : "sp-ch-bad"}">${safe}</span>`;
+        if (i === val.length) return `<span class="sp-ch-cur">${safe}</span>`;
+        return `<span class="sp-ch-dim">${safe}</span>`;
       }).join("");
     }
 
     function updateSpeed() {
+      if (isPaused) return 0;
       const target = phrases[idx];
       const val = inputEl.value;
       let ok = 0;
@@ -630,32 +597,35 @@
       inputEl.value = ""; inputEl.disabled = false;
       startAt = null; done = false;
       wpmEl.textContent = "0 wpm";
-      statusEl.textContent = "lowercase letters only · live speed updates as you type";
+      hideOverlay(ov);
       renderPrompt("");
       setTimeout(focusInput, 30);
     }
 
-    // Clicking anywhere on the prompt/area focuses the typing input so Space never scrolls the page!
     areaEl.addEventListener("click", focusInput);
-    promptEl.addEventListener("click", focusInput);
 
-    // If user starts typing while focus is anywhere inside the modal, route keys cleanly to inputEl
     const onGlobalKey = (e) => {
-      if (done || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.activeElement === inputEl) return;
-      if (e.key === " " || /^[a-zA-Z]$/.test(e.key)) {
-        e.preventDefault();
-        focusInput();
-        const ch = e.key.toLowerCase();
-        inputEl.value += ch;
+      if (isPaused) return;
+      if (done) {
+        if (e.key === "Enter") { e.preventDefault(); reset(true); }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || document.activeElement === inputEl) return;
+      if (e.key === "Backspace") {
+        e.preventDefault(); focusInput();
+        inputEl.value = inputEl.value.slice(0, -1);
+        inputEl.dispatchEvent(new Event("input"));
+      } else if (e.key === " " || /^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault(); focusInput();
+        inputEl.value += e.key.toLowerCase();
         inputEl.dispatchEvent(new Event("input"));
       }
     };
     document.addEventListener("keydown", onGlobalKey);
 
     inputEl.addEventListener("input", () => {
-      if (done) return;
-      const cleaned = inputEl.value.toLowerCase().replace(/[^a-z ]/g, "");
+      if (done || isPaused) return;
+      const cleaned = inputEl.value.toLowerCase().replace(/[^a-z ]/g, "").slice(0, phrases[idx].length);
       if (cleaned !== inputEl.value) inputEl.value = cleaned;
 
       if (!startAt && inputEl.value.length > 0) {
@@ -667,230 +637,88 @@
       if (inputEl.value === phrases[idx]) {
         done = true; clearInterval(liveInt); inputEl.disabled = true;
         if (wpm > best) { best = wpm; bestEl.textContent = `${best} wpm`; store.set("typing-best", best); }
-        statusEl.innerHTML = `<span class="c-teal">done! ${wpm} wpm</span>`;
+        showGameOver(ov, `${wpm} wpm`, `best: ${best} wpm`, () => reset(true));
       }
     });
 
     $("#tyNext", host).addEventListener("click", () => reset(true));
+    setPauseHook((p) => { if (!p) focusInput(); });
     reset(false);
-    setCleanup(() => {
-      clearInterval(liveInt);
-      document.removeEventListener("keydown", onGlobalKey);
-    });
+    setCleanup(() => { clearInterval(liveInt); document.removeEventListener("keydown", onGlobalKey); });
   }
 
   // =========================================================================
-  // 6. REACTION SPEED TEST
+  // 6. REACTION SPEED TEST (full game window · click anywhere to retry)
   // =========================================================================
   function mountReaction(host) {
     const best0 = store.get("reaction-best", 0);
     host.innerHTML = `
       <div class="sp-hud mono">
         <span>best: <strong id="rxBest" class="sp-indigo tabular">${best0 ? `${best0} ms` : "—"}</strong></span>
-        <span class="c-muted">click box to test reflexes</span>
       </div>
-      <button type="button" id="rxBox" class="sp-reaction-box sp-fill">
-        <span id="rxTitle" class="mono sp-rx-title c-teal">Reaction Speed Test</span>
-        <span id="rxSub" class="sp-ov-sub">Click here, wait for the teal flash, then click fast!</span>
-      </button>`;
+      <div class="sp-stage sp-fill">
+        <button type="button" id="rxBox" class="sp-reaction-box wait">
+          <span id="rxTitle" class="mono sp-rx-title">Wait…</span>
+          <span id="rxSub" class="sp-rx-sub mono"></span>
+        </button>
+      </div>`;
 
     const box = $("#rxBox", host), tEl = $("#rxTitle", host), sEl = $("#rxSub", host), bEl = $("#rxBest", host);
-    let state = "idle", timer = null, goAt = 0, best = best0;
+    let state = "wait", timer = null, goAt = 0, best = best0;
+
+    function start() {
+      clearTimeout(timer);
+      state = "wait";
+      box.className = "sp-reaction-box wait";
+      tEl.textContent = "Wait…";
+      sEl.textContent = "";
+      timer = setTimeout(() => {
+        if (isPaused) return;
+        state = "go"; goAt = performance.now();
+        box.className = "sp-reaction-box go";
+        tEl.textContent = "CLICK!";
+        sEl.textContent = "";
+      }, 1100 + Math.random() * 2300);
+    }
 
     box.addEventListener("click", () => {
-      if (state === "idle" || state === "done") {
-        state = "wait";
-        box.className = "sp-reaction-box sp-fill wait";
-        tEl.textContent = "Wait for teal…";
-        tEl.className = "mono sp-rx-title sp-indigo";
-        sEl.textContent = "Hold steady — don't click early!";
-        timer = setTimeout(() => {
-          state = "go"; goAt = performance.now();
-          box.className = "sp-reaction-box sp-fill go";
-          tEl.textContent = "CLICK NOW!";
-          tEl.className = "mono sp-rx-title c-teal";
-          sEl.textContent = "";
-        }, 1100 + Math.random() * 2300);
-      } else if (state === "wait") {
+      if (isPaused) return;
+      if (state === "wait") {
         clearTimeout(timer); state = "done";
-        box.className = "sp-reaction-box sp-fill bad";
+        box.className = "sp-reaction-box bad";
         tEl.textContent = "Too soon!";
-        tEl.className = "mono sp-rx-title sp-red";
-        sEl.textContent = "Click to try again.";
+        sEl.textContent = "click anywhere to try again";
       } else if (state === "go") {
         const ms = Math.round(performance.now() - goAt);
         state = "done";
         if (!best || ms < best) { best = ms; bEl.textContent = `${ms} ms`; store.set("reaction-best", ms); }
         const rank = ms < 190 ? "Redis Cache" : ms < 260 ? "FastAPI" : ms < 350 ? "Django ORM" : "Cold Start";
-        box.className = "sp-reaction-box sp-fill";
+        box.className = "sp-reaction-box result";
         tEl.textContent = `${ms} ms`;
-        tEl.className = "mono sp-rx-title c-teal";
-        sEl.textContent = `Rank: ${rank} · Click to go again`;
+        sEl.textContent = `${rank} · click anywhere to go again`;
+      } else if (state === "done") {
+        start();
       }
     });
 
-    setCleanup(() => clearTimeout(timer));
-  }
-
-  // =========================================================================
-  // 7. BLUSH PROGRESS BAR (replaces Memory Match — fake loading -> sweet blush!)
-  // =========================================================================
-  function mountBlushLoader(host) {
-    const pool = window.PORTFOLIO_DATA?.thinkingWords || ["Percolating", "Calculating", "Ruminating", "Synthesizing", "Deciphering", "Pondering"];
-    const thinkSample = () => pool[Math.floor(Math.random() * pool.length)];
-
-    function buildSteps() {
-      return [
-        "Hold on… running a quick scan…",
-        `${thinkSample()}…`,
-        "Scanning screen brightness…",
-        `${thinkSample()}…`,
-        "Wait… something unexpected showed up…",
-        `${thinkSample()}…`,
-        "Double-checking those readings…",
-        `${thinkSample()}…`,
-        "Okay… don't look away yet…",
-        "Finalizing result…"
-      ];
-    }
-
-    const endings = [
-      { emoji: "😳", title: "Warning: dangerously adorable person detected.", sub: "Seriously — how do you make staring at code look this good?" },
-      { emoji: "🥰", title: "100% verified: you just made this site brighter.", sub: "Go ahead, it's okay to smile a little right now." },
-      { emoji: "🤭", title: "Diagnostics complete: butterflies detected.", sub: "No bugs found — just you looking effortlessly awesome today." },
-      { emoji: "😊", title: "Plot twist: you're the best part of this visit.", sub: "Thanks for stopping by. Hope your whole day feels this warm!" }
-    ];
-    let endIdx = Math.floor(Math.random() * endings.length);
-    let pct = 0, timer = null, run = true, steps = buildSteps();
-
-    host.innerHTML = `
-      <div class="sp-hud mono">
-        <span class="c-teal">system_check.py</span>
-        <button type="button" class="btn btn-sm btn-secondary" id="blReplay">Run again</button>
-      </div>
-      <div class="sp-blush-stage sp-fill" id="blStage">
-        <div class="sp-blush-emoji" id="blEmoji">🧐</div>
-        <div class="sp-blush-status mono" id="blStatus">${steps[0]}</div>
-        <div class="sp-progress-wrap">
-          <div class="sp-progress-bar" id="blBar"></div>
-        </div>
-        <div class="sp-blush-pct mono c-teal tabular" id="blPct">0%</div>
-        <div class="sp-blush-sub" id="blSub"></div>
-      </div>`;
-
-    const emojiEl = $("#blEmoji", host), statusEl = $("#blStatus", host), barEl = $("#blBar", host), pctEl = $("#blPct", host), subEl = $("#blSub", host), stageEl = $("#blStage", host);
-
-    function start() {
-      clearTimeout(timer);
-      steps = buildSteps();
-      pct = 0;
-      stageEl.classList.remove("is-blush");
-      emojiEl.textContent = "🧐";
-      emojiEl.className = "sp-blush-emoji is-bounce";
-      statusEl.textContent = steps[0];
-      subEl.textContent = "";
-      barEl.style.width = "0%";
-      pctEl.textContent = "0%";
-      pctEl.style.display = "block";
-
-      let lastStepIdx = 0;
-      const tick = () => {
-        if (!run) return;
-        // Slow, suspenseful pacing (~11-13s total, extra dramatic near 85-99%)
-        const inc = pct > 90 ? 0.8 + Math.random() * 1.1 : pct > 75 ? 1.2 + Math.random() * 1.6 : 1.5 + Math.random() * 2.0;
-        pct = Math.min(100, pct + inc);
-        const rounded = Math.round(pct);
-        barEl.style.width = `${rounded}%`;
-        pctEl.textContent = `${rounded}%`;
-        const si = Math.min(steps.length - 1, Math.floor((rounded / 100) * steps.length));
-        if (si !== lastStepIdx && pct < 100) {
-          lastStepIdx = si;
-          statusEl.textContent = steps[si];
-        }
-        if (pct < 100) {
-          const delay = pct > 92 ? 320 : pct > 78 ? 250 : 190;
-          timer = setTimeout(tick, delay);
-        } else {
-          // Tiny dramatic beat at 100% before revealing the blush message!
-          statusEl.textContent = "Done. Ready?";
-          timer = setTimeout(() => {
-            if (!run) return;
-            const end = endings[endIdx++ % endings.length];
-            stageEl.classList.add("is-blush");
-            emojiEl.textContent = end.emoji;
-            emojiEl.className = "sp-blush-emoji is-wiggle";
-            statusEl.textContent = end.title;
-            subEl.textContent = end.sub;
-            pctEl.style.display = "none";
-          }, 650);
-        }
-      };
-      timer = setTimeout(tick, 320);
-    }
-
-    $("#blReplay", host).addEventListener("click", start);
+    setPauseHook((p) => {
+      if (p) {
+        clearTimeout(timer);
+      } else if (state === "wait") {
+        start();
+      }
+    });
+    const onKey = (e) => { if (e.key === "Enter" && state === "done" && !isPaused) { e.preventDefault(); start(); } };
+    document.addEventListener("keydown", onKey);
     start();
-    setCleanup(() => { run = false; clearTimeout(timer); });
+    setCleanup(() => { clearTimeout(timer); document.removeEventListener("keydown", onKey); });
   }
 
   // =========================================================================
-  // 8. PYTHON QUIZ ("Guess the Output" + AI/Dev Trivia)
-  // =========================================================================
-  function mountQuiz(host) {
-    const questions = [
-      { tag: "Python · Output", code: `print(bool("False"))`, opts: ["True", "False", "Error", "None"], ans: 0, note: "Any non-empty string in Python is truthy!" },
-      { tag: "Python · Output", code: `print(0.1 + 0.2 == 0.3)`, opts: ["True", "False", "0.3", "TypeError"], ans: 1, note: "IEEE 754 floating-point gives 0.30000000000000004." },
-      { tag: "Python · Output", code: `a = [1, 2]\nprint(a * 2)`, opts: ["[2, 4]", "[1, 2, 1, 2]", "Error", "[[1,2],[1,2]]"], ans: 1, note: "Multiplying a list repeats its elements." },
-      { tag: "Python · Output", code: `print("python"[::-1])`, opts: ["python", "nohtyp", "p", "Error"], ans: 1, note: "A slice step of -1 reverses the string." },
-      { tag: "Python · Output", code: `print(len({1, 1, 2, 3, 3}))`, opts: ["5", "3", "2", "Error"], ans: 1, note: "Sets automatically drop duplicate values." },
-      { tag: "Python · Output", code: `print(type(1 / 2).__name__)`, opts: ["int", "float", "double", "num"], ans: 1, note: "Single slash / always returns a float in Python 3." },
-      { tag: "HTTP · Trivia", code: `Status code: 429`, opts: ["Not Found", "Too Many Requests", "Unauthorized", "Server Error"], ans: 1, note: "You just hit an API rate limit." },
-      { tag: "AI · Trivia", code: `What does RAG stand for?`, opts: ["Random AI Gen", "Retrieval-Augmented Generation", "Rapid Agent Graph", "Realtime API Gateway"], ans: 1, note: "Grounds LLM answers using retrieved external knowledge." }
-    ];
-    let qList = shuffle(questions), qi = 0;
-
-    host.innerHTML = `
-      <div class="sp-hud mono">
-        <span id="qzTag" class="c-teal"></span>
-        <button type="button" class="btn btn-sm btn-secondary" id="qzNext">Next question</button>
-      </div>
-      <div class="sp-centered-stack">
-        <pre id="qzCode" class="sp-quiz-code mono"></pre>
-        <div id="qzOpts" class="sp-quiz-opts"></div>
-        <div id="qzFeed" class="sp-note mono"></div>
-      </div>`;
-
-    function render() {
-      const q = qList[qi % qList.length];
-      $("#qzTag", host).textContent = q.tag;
-      $("#qzCode", host).textContent = q.code;
-      $("#qzFeed", host).textContent = "";
-      const opts = $("#qzOpts", host);
-      opts.innerHTML = "";
-      q.opts.forEach((label, i) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "sp-quiz-opt mono"; b.textContent = label;
-        b.addEventListener("click", () => {
-          opts.querySelectorAll("button").forEach((x, j) => {
-            x.disabled = true;
-            if (j === q.ans) x.classList.add("correct");
-            else if (j === i) x.classList.add("wrong");
-          });
-          $("#qzFeed", host).innerHTML = `<span class="${i === q.ans ? "c-teal" : "sp-red"}">${i === q.ans ? "Spot on!" : "Not quite!"}</span> ${q.note}`;
-        });
-        opts.appendChild(b);
-      });
-    }
-    $("#qzNext", host).addEventListener("click", () => { qi++; render(); });
-    render();
-    setCleanup(null);
-  }
-
-  // =========================================================================
-  // 9. CHEERFUL ANIMATED SMILEY + BLUSH GREETING (always animated emojis!)
+  // 7. CHEERFUL ANIMATED SMILEY + BLUSH GREETING
   // =========================================================================
   function mountSmile(host) {
-    const emojis = ["😊", "🥰", "😄", "🤩", "🥹", "🤗", "✨", "😄"];
+    const emojis = ["😊", "🥰", "😄", "🤩", "🥹", "🤗", "✨"];
     const cheers = [
       { emoji: "🥰", msg: (n) => `${n}, honestly? You're bringing dangerously good energy to this page.` },
       { emoji: "😊", msg: (n) => `Hey ${n}! Hope something small makes you blush and smile today.` },
@@ -913,8 +741,6 @@
       </div>`;
 
     const input = $("#smInput", host), card = $("#smOut", host), emojiEl = $("#smEmoji", host), msgEl = $("#smMsg", host);
-
-    // Keep smiley always alive & cycling gently before submit
     let locked = false;
     const cycleInt = setInterval(() => {
       if (locked) return;
@@ -940,101 +766,7 @@
   }
 
   // =========================================================================
-  // 10. VIBE SLOT (new radial pulse spotlight spinner · ~4.8s smooth decel!)
-  // =========================================================================
-  function mountSlot(host) {
-    const words = (window.PORTFOLIO_DATA?.thinkingWords || ["Caramelizing", "Brewing", "Booping", "Architecting", "Vibing"]).slice();
-    const vibes = [
-      "Slow, golden, and totally worth the wait.",
-      "Tiny steady steps add up faster than you think.",
-      "Good energy detected — keep experimenting.",
-      "Zero rush, maximum curiosity.",
-      "Something clever is quietly clicking into place.",
-      "Clean logic, calm mind, smooth shipping.",
-      "Take a breath — you're figuring it out nicely."
-    ];
-
-    host.innerHTML = `
-      <div class="sp-hud mono">
-        <span class="c-teal">vibe_spinner</span>
-        <span class="c-muted">${words.length} words loaded</span>
-      </div>
-      <div class="sp-vibe-stage sp-fill" id="vbStage">
-        <div class="sp-orb-wrap" id="vbOrb">
-          <div class="sp-orb-ring" id="vbRing" aria-hidden="true"></div>
-          <div class="sp-orb-inner">
-            <div class="mono sp-slot-eyebrow" id="vbLabel">ready to spin</div>
-            <div class="mono sp-orb-word" id="vbWord">✦</div>
-          </div>
-        </div>
-        <div class="sp-slot-vibe" id="vbVibe">Press spin to roll through all ${words.length} thinking words!</div>
-        <button type="button" class="btn btn-primary" id="vbBtn">Spin</button>
-      </div>`;
-
-    const orb = $("#vbOrb", host), ring = $("#vbRing", host), wordEl = $("#vbWord", host), labelEl = $("#vbLabel", host), vibeEl = $("#vbVibe", host), btn = $("#vbBtn", host);
-    let spinning = false, timer = null;
-
-    function spin() {
-      if (spinning) return;
-      spinning = true;
-      btn.disabled = true;
-      btn.textContent = "Spinning…";
-      orb.classList.remove("landed");
-      orb.classList.add("spinning");
-      ring.classList.add("spinning");
-      labelEl.textContent = "picking your vibe…";
-      vibeEl.style.opacity = "0";
-      wordEl.classList.add("blurring");
-
-      // Smooth multi-stage deceleration (~4.8 seconds total!)
-      const delays = [
-        45, 45, 48, 50, 52, 55, 58, 62, 68, 74,
-        82, 92, 104, 118, 134, 152, 174, 200, 232, 270,
-        315, 370, 440, 520, 620
-      ];
-      let step = 0;
-      let lastWord = "";
-
-      const tick = () => {
-        if (!spinning) return;
-        let pick;
-        do {
-          pick = words[Math.floor(Math.random() * words.length)];
-        } while (pick === lastWord && words.length > 1);
-        lastWord = pick;
-        wordEl.textContent = `${pick}…`;
-        if (step > delays.length - 7) {
-          wordEl.classList.remove("blurring");
-        }
-        step++;
-        if (step < delays.length) {
-          timer = setTimeout(tick, delays[step - 1]);
-        } else {
-          // Reveal winner with glow ring + fade-in vibe
-          wordEl.classList.remove("blurring");
-          orb.classList.remove("spinning");
-          ring.classList.remove("spinning");
-          orb.classList.add("landed");
-          labelEl.textContent = "today's vibe";
-          vibeEl.textContent = `"${vibes[Math.floor(Math.random() * vibes.length)]}"`;
-          vibeEl.style.opacity = "1";
-          btn.disabled = false;
-          btn.textContent = "Spin again";
-          spinning = false;
-        }
-      };
-
-      timer = setTimeout(tick, 40);
-    }
-
-    btn.addEventListener("click", spin);
-    // Start smoothly right on open
-    timer = setTimeout(spin, 220);
-    setCleanup(() => { spinning = false; clearTimeout(timer); });
-  }
-
-  // =========================================================================
-  // 11. AIM / MOUSE ACCURACY TRAINER (stationary breathing bubbles, ramps up!)
+  // 9. AIM / MOUSE ACCURACY TRAINER (starts instantly · blur restart)
   // =========================================================================
   function mountAimTrainer(host) {
     const best0 = store.get("aim-best", 0);
@@ -1045,15 +777,10 @@
           <span>lives: <strong id="amLv" class="sp-red">♥♥♥</strong></span>
           <span>best: <strong id="amBest" class="sp-indigo tabular">${best0}</strong></span>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" id="amStart">Start</button>
       </div>
       <div class="sp-stage sp-fill">
         <canvas id="amCanvas" width="540" height="360" class="sp-canvas sp-crosshair"></canvas>
-        <div class="sp-overlay" id="amOv">
-          <div class="sp-ov-title mono c-teal">Mouse Accuracy Trainer</div>
-          <div class="sp-ov-sub">Click the breathing bubbles before they fade! More bubbles appear as you level up.</div>
-          <div class="sp-ov-hint mono">click here or press Enter to start</div>
-        </div>
+        <div class="sp-overlay" id="amOv" hidden></div>
       </div>`;
 
     const c = $("#amCanvas", host), ctx = c.getContext("2d");
@@ -1061,13 +788,8 @@
     const palette = ["#5eead4", "#38bdf8", "#818cf8"];
     let run = false, targets = [], ripples = [], sparks = [], score = 0, lives = 3, best = best0, raf = null, spawnTimer = 0;
 
-    function maxSimultaneous() {
-      return Math.min(5, 1 + Math.floor(score / 6));
-    }
-
-    function targetLife() {
-      return Math.max(1500, 3200 - score * 45);
-    }
+    function maxSimultaneous() { return Math.min(5, 1 + Math.floor(score / 6)); }
+    function targetLife() { return Math.max(1500, 3200 - score * 45); }
 
     function spawnTarget() {
       const baseR = Math.max(17, 29 - Math.floor(score / 10));
@@ -1077,15 +799,7 @@
         y = baseR + 18 + Math.random() * (c.height - baseR * 2 - 36);
         tries++;
       } while (tries < 20 && targets.some((t) => Math.hypot(t.x - x, t.y - y) < t.baseR + baseR + 14));
-
-      const ttl = targetLife();
-      targets.push({
-        x, y, baseR,
-        createdAt: performance.now(),
-        ttl,
-        phase: Math.random() * Math.PI * 2,
-        color: palette[Math.floor(Math.random() * palette.length)]
-      });
+      targets.push({ x, y, baseR, createdAt: performance.now(), ttl: targetLife(), phase: Math.random() * Math.PI * 2, color: palette[Math.floor(Math.random() * palette.length)] });
     }
 
     function burst(x, y, r, color) {
@@ -1100,17 +814,16 @@
     function start() {
       cancelAnimationFrame(raf);
       run = true; targets = []; ripples = []; sparks = []; score = 0; lives = 3; spawnTimer = 0;
-      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; ov.style.display = "none";
+      scEl.textContent = "0"; lvEl.textContent = "♥♥♥"; hideOverlay(ov);
       spawnTarget();
       raf = requestAnimationFrame(tick);
     }
 
     function tick(now) {
       if (!run) return;
-      ctx.fillStyle = "#0d1117";
-      ctx.fillRect(0, 0, c.width, c.height);
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
 
-      // Keep spawning up to current difficulty cap
       spawnTimer++;
       const spawnInterval = Math.max(26, 60 - score * 1.2);
       if (targets.length < maxSimultaneous() && (targets.length === 0 || spawnTimer >= spawnInterval)) {
@@ -1118,72 +831,48 @@
         spawnTarget();
       }
 
-      // Draw stationary breathing bubbles with shrinking countdown ring
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i];
-        const age = now - t.createdAt;
-        const left = 1 - age / t.ttl;
+        const left = 1 - (now - t.createdAt) / t.ttl;
         if (left <= 0) {
           targets.splice(i, 1);
           lives--; lvEl.textContent = "♥".repeat(Math.max(0, lives));
           if (lives <= 0) {
-            run = false; ov.style.display = "flex";
-            ov.innerHTML = `<div class="sp-ov-title mono sp-red">Missed 3 bubbles!</div><div class="sp-ov-sub mono">hits: ${score} · click Start to replay</div>`;
+            run = false;
+            showGameOver(ov, "Missed 3!", `hits: ${score}`, start);
             return;
           }
           continue;
         }
-
-        // Gentle stationary breathing scale
-        const breathe = 1 + 0.1 * Math.sin(now * 0.008 + t.phase);
-        const r = t.baseR * breathe;
-
+        const r = t.baseR * (1 + 0.1 * Math.sin(now * 0.008 + t.phase));
         ctx.save();
-        // Outer countdown ring
         ctx.strokeStyle = left < 0.3 ? "#ff7b72" : t.color;
-        ctx.lineWidth = 2.2;
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
-        ctx.stroke();
+        ctx.lineWidth = 2.2; ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.arc(t.x, t.y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
 
-        // Breathing glowing orb
         const grad = ctx.createRadialGradient(t.x - r * 0.28, t.y - r * 0.28, r * 0.1, t.x, t.y, r);
         grad.addColorStop(0, "rgba(240,246,252,0.45)");
         grad.addColorStop(0.55, `${t.color}40`);
         grad.addColorStop(1, `${t.color}bb`);
-        ctx.fillStyle = grad;
-        ctx.shadowColor = t.color;
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Crisp bullseye dot in center
-        ctx.fillStyle = "#f0f6fc";
-        ctx.shadowBlur = 0;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = grad; ctx.shadowColor = t.color; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#f0f6fc"; ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 2.8, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
 
-      // Pop ripples & sparks
       for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        rp.r += (rp.maxR - rp.r) * 0.2; rp.alpha -= 0.05;
+        const rp = ripples[i]; rp.r += (rp.maxR - rp.r) * 0.2; rp.alpha -= 0.05;
         if (rp.alpha <= 0) { ripples.splice(i, 1); continue; }
         ctx.save(); ctx.globalAlpha = rp.alpha; ctx.strokeStyle = rp.color; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
       for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
-        s.x += s.vx; s.y += s.vy; s.vx *= 0.94; s.vy *= 0.94; s.life -= 0.045;
+        const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vx *= 0.94; s.vy *= 0.94; s.life -= 0.045;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
         ctx.save(); ctx.globalAlpha = s.life; ctx.fillStyle = s.color;
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
-
       raf = requestAnimationFrame(tick);
     }
 
@@ -1202,60 +891,68 @@
           return;
         }
       }
-      // Subtle miss ripple
       ripples.push({ x: mx, y: my, r: 4, maxR: 22, alpha: 0.45, color: "#ff7b72" });
     });
 
-    const onKey = (e) => {
-      if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
-    };
-    $("#amStart", host).addEventListener("click", start);
-    ov.addEventListener("click", () => { if (!run) start(); });
+    const onKey = (e) => { if (e.key === "Enter" && !run) { e.preventDefault(); start(); } };
     document.addEventListener("keydown", onKey);
-    ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+    start();
     setCleanup(() => { run = false; cancelAnimationFrame(raf); document.removeEventListener("keydown", onKey); });
   }
 
   // =========================================================================
-  // ACTIVITY REGISTRY + SHUFFLE-BAG RANDOMIZER (11 curated activities)
+  // ACTIVITY REGISTRY (8 instant activities) + SHUFFLE-BAG + `i` INFO POPOVER
   // =========================================================================
   const activities = [
-    { id: "breakout", label: "breakout", title: "Firewall Breakout", mount: mountBreakout },
-    { id: "catch", label: "token_catch", title: "Token Catch / Dodge Bugs", mount: mountCatch },
-    { id: "defense", label: "bug_defense", title: "Bug Defense", mount: mountDefense },
-    { id: "snake", label: "snake.py", title: "Terminal Snake", mount: mountSnake },
-    { id: "typing", label: "typing_test", title: "Typing Speed Test", mount: mountTyping },
-    { id: "reaction", label: "reaction_ms", title: "Reaction Speed Test", mount: mountReaction },
-    { id: "blush", label: "system_check", title: "Vibe Check", mount: mountBlushLoader },
-    { id: "quiz", label: "python_quiz", title: "Python & AI Quiz", mount: mountQuiz },
-    { id: "smile", label: "say_hi", title: "Say Hi", mount: mountSmile },
-    { id: "slot", label: "vibe_slot", title: "Thinking-Word Spinner", mount: mountSlot },
-    { id: "aim", label: "aim_trainer", title: "Mouse Accuracy Trainer", mount: mountAimTrainer }
+    { id: "breakout", label: "breakout", info: "Move mouse (or ← / →) to bounce the ball and smash 500, 404, CORS & BUG bricks.", mount: mountBreakout },
+    { id: "catch", label: "token_catch", info: "Move mouse (or ← / →) to catch glowing teal tokens and dodge red bug diamonds.", mount: mountCatch },
+    { id: "defense", label: "bug_defense", info: "Move mouse (or ← / →). Your ship auto-fires teal pulses at falling red bugs.", mount: mountDefense },
+    { id: "snake", label: "snake.py", info: "Use Arrow keys / WASD (or buttons). Walls wrap around! Grab big golden orbs for +5.", mount: mountSnake },
+    { id: "typing", label: "typing_test", info: "Type the lowercase letters as fast as you can — live speed updates in real time.", mount: mountTyping },
+    { id: "reaction", label: "reaction_ms", info: "Wait until the box flashes teal, then click as fast as possible!", mount: mountReaction },
+    { id: "smile", label: "say_hi", info: "Enter your name and press Continue.", mount: mountSmile },
+    { id: "aim", label: "aim_trainer", info: "Click each breathing bubble before its ring runs out. More appear as you score!", mount: mountAimTrainer }
   ];
 
   let bag = [];
-  let currentId = null;
+  let currentAct = null;
 
   function nextActivity() {
     if (!bag.length) {
-      bag = shuffle(activities.filter((a) => a.id !== currentId));
+      bag = shuffle(activities.filter((a) => !currentAct || a.id !== currentAct.id));
     }
     return bag.pop();
+  }
+
+  function setInfoOpen(open) {
+    const pop = $("#surpriseInfoPop");
+    const btn = $("#surpriseInfo");
+    isPaused = open;
+    if (pop) pop.hidden = !open;
+    if (btn) btn.setAttribute("aria-expanded", String(open));
+    if (pauseHook) pauseHook(open);
+  }
+
+  function hideInfo() {
+    setInfoOpen(false);
   }
 
   function openSurprise(specificId = null) {
     const backdrop = $("#surpriseBackdrop");
     const host = $("#surpriseBody");
     const pathEl = $("#surprisePath");
+    const infoText = $("#surpriseInfoText");
     if (!backdrop || !host) return;
 
     runCleanup();
+    hideInfo();
     const act = specificId
       ? activities.find((a) => a.id === specificId) || nextActivity()
       : nextActivity();
 
-    currentId = act.id;
+    currentAct = act;
     pathEl.textContent = act.label;
+    if (infoText) infoText.textContent = act.info;
     backdrop.hidden = false;
     act.mount(host);
   }
@@ -1264,10 +961,23 @@
     const backdrop = $("#surpriseBackdrop");
     if (!backdrop || backdrop.hidden) return;
     runCleanup();
+    hideInfo();
     backdrop.hidden = true;
   }
 
   window.openSurprise = openSurprise;
+
+  $("#surpriseInfo")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = $("#surpriseInfoPop");
+    if (!pop) return;
+    setInfoOpen(pop.hidden);
+  });
+  $("#surpriseInfoPop")?.addEventListener("click", () => setInfoOpen(false));
+  $("#surpriseInfoClose")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setInfoOpen(false);
+  });
 
   $("#openSurprise")?.addEventListener("click", () => openSurprise());
   $("#openSurpriseMobile")?.addEventListener("click", () => {

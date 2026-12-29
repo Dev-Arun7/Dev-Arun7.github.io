@@ -452,12 +452,23 @@
               id="surprisePath">play</span></span>
         </div>
         <div class="sp-header-actions">
+          <button type="button" class="sp-hbtn sp-info-btn mono" id="surpriseInfo" aria-label="How to play"
+            aria-expanded="false" aria-controls="surpriseInfoPop" title="How to play">i</button>
           <button type="button" class="sp-hbtn mono" id="surpriseAnother">↻ Another</button>
           <button type="button" class="sp-hbtn sp-hbtn-close mono" id="surpriseClose"
             aria-label="Close surprise">Esc</button>
         </div>
       </div>
-      <div class="sp-body" id="surpriseBody"></div>
+      <div class="sp-body-wrap">
+        <div class="sp-body" id="surpriseBody"></div>
+        <div class="sp-info-overlay" id="surpriseInfoPop" hidden>
+          <div class="sp-info-card">
+            <div class="mono sp-info-label c-teal">how to play</div>
+            <p class="sp-info-text" id="surpriseInfoText"></p>
+            <button type="button" class="btn btn-sm btn-primary" id="surpriseInfoClose">Resume</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

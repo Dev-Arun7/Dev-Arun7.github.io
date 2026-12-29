@@ -429,7 +429,6 @@
     { label: "Surprise Me! (Random game or activity)", hint: "✦", run: () => window.openSurprise?.() },
     { label: "Play: Firewall Breakout", hint: "game", run: () => window.openSurprise?.("breakout") },
     { label: "Play: Mouse Accuracy Trainer", hint: "game", run: () => window.openSurprise?.("aim") },
-    { label: "Play: Thinking-Word Slot", hint: "fun", run: () => window.openSurprise?.("slot") },
     { label: "Next thinking word", hint: "shuffle", run: () => { const nextIdx = (wordIdx + 1) % shuffledWords.length; showThinkingWord(nextIdx); showToast(`Thinking: ${shuffledWords[nextIdx]}…`); } },
     { label: "Copy Email", hint: data.email, run: () => copyEmail(data.email) },
     { label: "Toggle Light / Dark Theme", hint: "theme", run: toggleTheme },
