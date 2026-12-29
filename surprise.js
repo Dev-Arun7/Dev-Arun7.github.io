@@ -937,32 +937,72 @@
     setInfoOpen(false);
   }
 
-  function openSurprise(specificId = null) {
-    const backdrop = $("#surpriseBackdrop");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let swapTimer = null;
+  let closeTimer = null;
+
+  function mountActivity(act) {
     const host = $("#surpriseBody");
     const pathEl = $("#surprisePath");
     const infoText = $("#surpriseInfoText");
-    if (!backdrop || !host) return;
-
+    if (!host) return;
     runCleanup();
     hideInfo();
+    currentAct = act;
+    pathEl.textContent = act.label;
+    if (infoText) infoText.textContent = act.info;
+    act.mount(host);
+  }
+
+  function openSurprise(specificId = null) {
+    const backdrop = $("#surpriseBackdrop");
+    const host = $("#surpriseBody");
+    if (!backdrop || !host) return;
+
+    clearTimeout(closeTimer);
+    clearTimeout(swapTimer);
+    backdrop.classList.remove("is-closing");
+
     const act = specificId
       ? activities.find((a) => a.id === specificId) || nextActivity()
       : nextActivity();
 
-    currentAct = act;
-    pathEl.textContent = act.label;
-    if (infoText) infoText.textContent = act.info;
+    const wasOpen = !backdrop.hidden;
+    if (wasOpen && !reducedMotion) {
+      // Smooth cross-blur swap while keeping the modal frame rock-steady
+      host.classList.add("is-swapping");
+      swapTimer = setTimeout(() => {
+        mountActivity(act);
+        requestAnimationFrame(() => host.classList.remove("is-swapping"));
+      }, 150);
+      return;
+    }
+
+    host.classList.remove("is-swapping");
     backdrop.hidden = false;
-    act.mount(host);
+    void backdrop.offsetWidth;
+    backdrop.classList.add("is-open");
+    mountActivity(act);
   }
 
   function closeSurprise() {
     const backdrop = $("#surpriseBackdrop");
     if (!backdrop || backdrop.hidden) return;
+    clearTimeout(swapTimer);
+    clearTimeout(closeTimer);
     runCleanup();
     hideInfo();
-    backdrop.hidden = true;
+    if (reducedMotion) {
+      backdrop.classList.remove("is-open", "is-closing");
+      backdrop.hidden = true;
+      return;
+    }
+    backdrop.classList.remove("is-open");
+    backdrop.classList.add("is-closing");
+    closeTimer = setTimeout(() => {
+      backdrop.classList.remove("is-closing");
+      backdrop.hidden = true;
+    }, 185);
   }
 
   window.openSurprise = openSurprise;

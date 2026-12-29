@@ -524,17 +524,44 @@
     }
   });
 
-  // ---------- Cursor-Tracking Card Spotlight (#1) ----------
+  // ---------- Global Proximity Surface + Border Glow (all nearby cards) ----------
   const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
   if (hasFinePointer && !reducedMotion) {
-    const spotSelector = ".project-card, .cap-card, .stack-card, .timeline-item, .contact-card";
+    const spotSelector = ".project-card, .cap-card, .stack-card, .timeline-item, .contact-card, .pipeline-shell";
+    let glowX = -9999;
+    let glowY = -9999;
+    let glowRaf = null;
+
+    const updateCardGlow = () => {
+      glowRaf = null;
+      root.style.setProperty("--gx", `${glowX}px`);
+      root.style.setProperty("--gy", `${glowY}px`);
+      const cards = document.querySelectorAll(spotSelector);
+      for (const card of cards) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${glowX - r.left}px`);
+        card.style.setProperty("--my", `${glowY - r.top}px`);
+      }
+    };
+
+    const scheduleGlow = () => {
+      if (!glowRaf) glowRaf = requestAnimationFrame(updateCardGlow);
+    };
+
     document.addEventListener("pointermove", (e) => {
-      const card = e.target.closest?.(spotSelector);
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
-      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+      glowX = e.clientX;
+      glowY = e.clientY;
+      root.style.setProperty("--glow-on", "1");
+      scheduleGlow();
     });
+
+    document.addEventListener("pointerleave", () => {
+      root.style.setProperty("--glow-on", "0");
+    });
+
+    window.addEventListener("scroll", () => {
+      if (glowX > -9000) scheduleGlow();
+    }, { passive: true });
   }
 
   // ---------- Micro-3D Tilt on arun.py (#5) ----------

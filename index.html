@@ -32,6 +32,7 @@
 
   <!-- Subtle dot grid + cursor-reactive magnetic sparkles + ambient radial glow -->
   <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-cursor-glow" aria-hidden="true"></div>
   <canvas class="sparkle-canvas" id="sparkleCanvas" aria-hidden="true"></canvas>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
@@ -53,7 +54,7 @@
         <a href="#contact">Contact</a>
         <button type="button" class="surprise-link" id="openSurprise"
           aria-label="Open a random surprise game or activity">
-          <span>Surprise</span><span class="surprise-star" aria-hidden="true">✦</span>
+          <span class="surprise-wipe"><span>Surprise</span><span class="surprise-star" aria-hidden="true">✦</span></span>
         </button>
       </nav>
 
@@ -106,7 +107,7 @@
         <a href="#journey">Journey</a>
         <a href="#contact">Contact</a>
         <button type="button" class="surprise-link mobile-surprise-link" id="openSurpriseMobile">
-          <span>Surprise</span><span class="surprise-star" aria-hidden="true">✦</span>
+          <span class="surprise-wipe"><span>Surprise</span><span class="surprise-star" aria-hidden="true">✦</span></span>
         </button>
       </div>
     </div>
@@ -208,53 +209,22 @@
             </div>
           </div>
 
+          <!-- prettier-ignore -->
           <div class="editor-body mono" id="editorBody">
             <div class="trace-highlight" id="traceHighlight" aria-hidden="true"></div>
 
-            <div class="code-line"><span class="ln">1</span><span class="code"><span class="kw">class</span> <span
-                  class="cls">Arun</span><span class="op">(</span><span class="type">BaseModel</span><span
-                  class="op">):</span></span></div>
-            <div class="code-line"><span class="ln">2</span><span class="code"> <span class="attr">role</span><span
-                  class="op">:</span> <span class="type">str</span> <span class="op">=</span> <span
-                  class="str">"Software Developer &amp; AI Engineer"</span></span></div>
-            <div class="code-line"><span class="ln">3</span><span class="code"> <span class="attr">os</span><span
-                  class="op">:</span> <span class="type">str</span> <span class="op">=</span> <span class="str">"Debian
-                  Linux · GNOME · Terminal · SSH"</span></span></div>
-            <div class="code-line"><span class="ln">4</span><span class="code"> <span class="attr">builds</span><span
-                  class="op">:</span> <span class="type">list</span><span class="op">[</span><span
-                  class="type">str</span><span class="op">] = [</span><span class="str">"AI agents"</span><span
-                  class="op">,</span> <span class="str">"RAG"</span><span class="op">,</span> <span class="str">"MCP
-                  servers"</span><span class="op">,</span> <span class="str">"RPA"</span><span class="op">,</span> <span
-                  class="str">"REST APIs"</span><span class="op">]</span></span></div>
-            <div class="code-line"><span class="ln">5</span><span class="code"> <span class="attr">core</span><span
-                  class="op">:</span> <span class="type">list</span><span class="op">[</span><span
-                  class="type">str</span><span class="op">] = [</span><span class="str">"Python"</span><span
-                  class="op">,</span> <span class="str">"Django"</span><span class="op">,</span> <span
-                  class="str">"LangChain"</span><span class="op">,</span> <span class="str">"LangGraph"</span><span
-                  class="op">,</span> <span class="str">"PostgreSQL"</span><span class="op">]</span></span></div>
+            <div class="code-line"><span class="ln">1</span><span class="code"><span class="kw">class</span> <span class="cls">Arun</span><span class="op">(</span><span class="type">BaseModel</span><span class="op">):</span></span></div>
+            <div class="code-line"><span class="ln">2</span><span class="code ind-1"><span class="attr">role</span><span class="op">:</span> <span class="type">str</span> <span class="op">=</span> <span class="str">"Software Developer &amp; AI Engineer"</span></span></div>
+            <div class="code-line"><span class="ln">3</span><span class="code ind-1"><span class="attr">os</span><span class="op">:</span> <span class="type">str</span> <span class="op">=</span> <span class="str">"Debian Linux · GNOME · Terminal · SSH"</span></span></div>
+            <div class="code-line"><span class="ln">4</span><span class="code ind-1"><span class="attr">builds</span><span class="op">:</span> <span class="type">list</span><span class="op">[</span><span class="type">str</span><span class="op">] = [</span><span class="str">"AI agents"</span><span class="op">,</span> <span class="str">"RAG"</span><span class="op">,</span> <span class="str">"MCP servers"</span><span class="op">,</span> <span class="str">"RPA"</span><span class="op">,</span> <span class="str">"REST APIs"</span><span class="op">]</span></span></div>
+            <div class="code-line"><span class="ln">5</span><span class="code ind-1"><span class="attr">core</span><span class="op">:</span> <span class="type">list</span><span class="op">[</span><span class="type">str</span><span class="op">] = [</span><span class="str">"Python"</span><span class="op">,</span> <span class="str">"Django"</span><span class="op">,</span> <span class="str">"LangChain"</span><span class="op">,</span> <span class="str">"LangGraph"</span><span class="op">,</span> <span class="str">"PostgreSQL"</span><span class="op">]</span></span></div>
             <div class="code-line"><span class="ln">6</span><span class="code">&nbsp;</span></div>
-            <div class="code-line"><span class="ln">7</span><span class="code"> <span class="kw">def</span> <span
-                  class="fn">__init__</span><span class="op">(</span><span class="kw">self</span><span class="op">)
-                  -&gt;</span> <span class="type">None</span><span class="op">:</span></span></div>
-            <div class="code-line"><span class="ln">8</span><span class="code"> <span class="kw">super</span><span
-                  class="op">().</span><span class="fn">__init__</span><span class="op">()</span></span></div>
-            <div class="code-line"><span class="ln">9</span><span class="code"> <span class="kw">self</span><span
-                  class="op">.</span><span class="attr">focus</span> <span class="op">=</span> <span
-                  class="str">"Agentic AI · RAG · MCP · Evals &amp; Security"</span></span></div>
-            <div class="code-line"><span class="ln">10</span><span class="code"> <span class="kw">self</span><span
-                  class="op">.</span><span class="attr">automation</span> <span class="op">=</span> <span
-                  class="str">"Playwright · Selenium · Appium · ADB"</span></span></div>
-            <div class="code-line"><span class="ln">11</span><span class="code"> <span class="kw">self</span><span
-                  class="op">.</span><span class="attr">roots</span> <span class="op">= [</span><span
-                  class="str">"IoT"</span><span class="op">,</span> <span class="str">"Arduino"</span><span
-                  class="op">,</span> <span class="str">"Sensors"</span><span class="op">,</span> <span
-                  class="str">"Hardware"</span><span class="op">]</span></span></div>
-            <div class="code-line code-line-quote">
-              <span class="ln">12</span>
-              <span class="code"> <span class="fn">print</span><span class="op">(</span><span class="str"
-                  id="typedQuote">"I don't just prompt AI. I build what makes it work."</span><span class="quote-cursor"
-                  aria-hidden="true"></span><span class="op">)</span></span>
-            </div>
+            <div class="code-line"><span class="ln">7</span><span class="code ind-1"><span class="kw">def</span> <span class="fn">__init__</span><span class="op">(</span><span class="kw">self</span><span class="op">) -&gt;</span> <span class="type">None</span><span class="op">:</span></span></div>
+            <div class="code-line"><span class="ln">8</span><span class="code ind-2"><span class="kw">super</span><span class="op">().</span><span class="fn">__init__</span><span class="op">()</span></span></div>
+            <div class="code-line"><span class="ln">9</span><span class="code ind-2"><span class="kw">self</span><span class="op">.</span><span class="attr">focus</span> <span class="op">=</span> <span class="str">"Agentic AI · RAG · MCP · Evals &amp; Security"</span></span></div>
+            <div class="code-line"><span class="ln">10</span><span class="code ind-2"><span class="kw">self</span><span class="op">.</span><span class="attr">automation</span> <span class="op">=</span> <span class="str">"Playwright · Selenium · Appium · ADB"</span></span></div>
+            <div class="code-line"><span class="ln">11</span><span class="code ind-2"><span class="kw">self</span><span class="op">.</span><span class="attr">roots</span> <span class="op">= [</span><span class="str">"IoT"</span><span class="op">,</span> <span class="str">"Arduino"</span><span class="op">,</span> <span class="str">"Sensors"</span><span class="op">,</span> <span class="str">"Hardware"</span><span class="op">]</span></span></div>
+            <div class="code-line code-line-quote"><span class="ln">12</span><span class="code ind-2"><span class="fn">print</span><span class="op">(</span><span class="str" id="typedQuote">"I don't just prompt AI. I build what makes it work."</span><span class="quote-cursor" aria-hidden="true"></span><span class="op">)</span></span></div>
           </div>
 
           <!-- VS Code-style bottom status bar: Braille dots spinner + shuffled thinking words + CLI timer -->
