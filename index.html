@@ -148,6 +148,10 @@
               </svg>
               <span>Copy Email</span>
             </button>
+            <button type="button" class="btn btn-surprise-hero" id="openSurpriseHero"
+              aria-label="Open a random surprise game or activity">
+              <span>Surprise</span><span class="surprise-star" aria-hidden="true">✦</span>
+            </button>
           </div>
 
           <div class="hero-socials" aria-label="Social links">
@@ -424,7 +428,7 @@
         <div class="sp-header-actions">
           <button type="button" class="sp-hbtn sp-info-btn mono" id="surpriseInfo" aria-label="How to play"
             aria-expanded="false" aria-controls="surpriseInfoPop" title="How to play">i</button>
-          <button type="button" class="sp-hbtn mono" id="surpriseAnother">↻ Another</button>
+          <button type="button" class="sp-hbtn sp-another-btn mono" id="surpriseAnother"><span class="sp-another-ico" aria-hidden="true">↻</span><span>Another</span></button>
           <button type="button" class="sp-hbtn sp-hbtn-close mono" id="surpriseClose"
             aria-label="Close surprise">Esc</button>
         </div>
@@ -441,6 +445,12 @@
       </div>
     </div>
   </div>
+
+  <!-- Floating bottom-right Surprise pill -->
+  <button type="button" class="surprise-fab mono" id="openSurpriseFab"
+    aria-label="Open a random surprise game or activity">
+    <span class="surprise-star" aria-hidden="true">✦</span><span>Surprise</span>
+  </button>
 
   <!-- Toast feedback -->
   <div class="toast mono" id="toast" role="status" aria-live="polite"></div>

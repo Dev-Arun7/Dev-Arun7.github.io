@@ -729,64 +729,6 @@
     requestAnimationFrame(tickSparkles);
   }
 
-  // ---------- Surprise ✦ Alternating Cue (every 5s: Slide Wipe ↔ 1D Twinkle + Float) ----------
-  const surpriseBtns = [$("#openSurprise"), $("#openSurpriseMobile")].filter(Boolean);
-  if (surpriseBtns.length && !reducedMotion) {
-    const twinkleColors = ["#5eead4", "#f0f6fc", "#38bdf8", "#818cf8", "#99f6e4"];
-    const starSpots = [
-      [-8, 6, 13, -12, -14],
-      [14, -4, 11, -6, -18],
-      [40, -6, 14, 4, -20],
-      [68, -4, 12, 10, -16],
-      [88, 8, 13, 14, -10],
-      [72, 22, 10, 12, 14],
-      [36, 22, 12, -2, 16],
-      [4, 20, 11, -12, 12]
-    ];
-
-    const playWipe = () => {
-      surpriseBtns.forEach((btn) => {
-        const wipe = btn.querySelector(".surprise-wipe");
-        if (!wipe) return;
-        wipe.classList.remove("do-wipe");
-        void wipe.offsetWidth;
-        wipe.classList.add("do-wipe");
-      });
-    };
-
-    const playTwinkleFloat = () => {
-      surpriseBtns.forEach((btn) => {
-        if (!btn.offsetParent) return; // skip hidden mobile/desktop button
-        starSpots.forEach(([x, y, size, dx, dy], i) => {
-          const el = document.createElement("span");
-          el.className = "surprise-twinkle-star";
-          el.textContent = "✦";
-          el.style.left = `${x}px`;
-          el.style.top = `${y}px`;
-          el.style.fontSize = `${size}px`;
-          const col = twinkleColors[i % twinkleColors.length];
-          el.style.color = col;
-          el.style.filter = `drop-shadow(0 0 8px ${col})`;
-          btn.appendChild(el);
-          const anim = el.animate([
-            { transform: "translate(0, 0) scale(0) rotate(0deg)", opacity: 0 },
-            { transform: `translate(${dx * 0.4}px, ${dy * 0.4}px) scale(1.25) rotate(28deg)`, opacity: 1, offset: 0.42 },
-            { transform: `translate(${dx}px, ${dy}px) scale(0) rotate(60deg)`, opacity: 0 }
-          ], { duration: 1020, delay: i * 55, easing: "ease-in-out" });
-          anim.onfinish = () => el.remove();
-        });
-      });
-    };
-
-    let showWipeNext = true;
-    setInterval(() => {
-      if (document.hidden) return;
-      if (showWipeNext) playWipe();
-      else playTwinkleFloat();
-      showWipeNext = !showWipeNext;
-    }, 5000);
-  }
-
   // ---------- Dynamic Year ----------
   const yearEl = $("#year");
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());

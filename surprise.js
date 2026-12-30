@@ -1471,6 +1471,41 @@
     act.mount(host);
   }
 
+  let anotherHintTimer = null;
+  const ANOTHER_IDLE_MS = 5000;
+  const ANOTHER_BURST_MS = 2000;
+
+  function stopAnotherHint() {
+    clearTimeout(anotherHintTimer);
+    anotherHintTimer = null;
+    $("#surpriseAnother")?.classList.remove("is-hinting");
+  }
+
+  function scheduleAnotherHint() {
+    stopAnotherHint();
+    if (reducedMotion) return;
+    anotherHintTimer = setTimeout(playAnotherHint, ANOTHER_IDLE_MS);
+  }
+
+  function playAnotherHint() {
+    const backdrop = $("#surpriseBackdrop");
+    const btn = $("#surpriseAnother");
+    if (!backdrop || backdrop.hidden || !btn) return;
+    if (document.hidden) {
+      anotherHintTimer = setTimeout(playAnotherHint, ANOTHER_IDLE_MS);
+      return;
+    }
+    btn.classList.remove("is-hinting");
+    void btn.offsetWidth;
+    btn.classList.add("is-hinting");
+    anotherHintTimer = setTimeout(() => {
+      btn.classList.remove("is-hinting");
+      if (!backdrop.hidden) {
+        anotherHintTimer = setTimeout(playAnotherHint, ANOTHER_IDLE_MS);
+      }
+    }, ANOTHER_BURST_MS);
+  }
+
   function openSurprise(specificId = null) {
     const backdrop = $("#surpriseBackdrop");
     const host = $("#surpriseBody");
@@ -1479,6 +1514,7 @@
     clearTimeout(closeTimer);
     clearTimeout(swapTimer);
     backdrop.classList.remove("is-closing");
+    scheduleAnotherHint();
 
     const act = specificId
       ? activities.find((a) => a.id === specificId) || nextActivity()
@@ -1507,6 +1543,7 @@
     if (!backdrop || backdrop.hidden) return;
     clearTimeout(swapTimer);
     clearTimeout(closeTimer);
+    stopAnotherHint();
     runCleanup();
     hideInfo();
     if (reducedMotion) {
@@ -1537,6 +1574,8 @@
   });
 
   $("#openSurprise")?.addEventListener("click", () => openSurprise());
+  $("#openSurpriseHero")?.addEventListener("click", () => openSurprise());
+  $("#openSurpriseFab")?.addEventListener("click", () => openSurprise());
   $("#openSurpriseMobile")?.addEventListener("click", () => {
     const menuToggle = $("#menuToggle");
     const mobileNav = $("#mobileNav");
