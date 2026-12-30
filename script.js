@@ -524,43 +524,77 @@
     }
   });
 
-  // ---------- Global Proximity Surface + Border Glow (all nearby cards) ----------
+  // ---------- Soft Trailing Cursor Glow (Option B) + Global Proximity Card Glow ----------
   const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
   if (hasFinePointer && !reducedMotion) {
     const spotSelector = ".project-card, .cap-card, .stack-card, .timeline-item, .contact-card, .pipeline-shell";
-    let glowX = -9999;
-    let glowY = -9999;
-    let glowRaf = null;
+    const bgOrb = $(".bg-cursor-glow");
+    let targetX = -9999;
+    let targetY = -9999;
+    let leadX = -9999;
+    let leadY = -9999;
+    let initialized = false;
+    let active = false;
+    let orbRaf = null;
 
-    const updateCardGlow = () => {
-      glowRaf = null;
-      root.style.setProperty("--gx", `${glowX}px`);
-      root.style.setProperty("--gy", `${glowY}px`);
+    const updateCardGlow = (gx, gy) => {
       const cards = document.querySelectorAll(spotSelector);
       for (const card of cards) {
         const r = card.getBoundingClientRect();
-        card.style.setProperty("--mx", `${glowX - r.left}px`);
-        card.style.setProperty("--my", `${glowY - r.top}px`);
+        card.style.setProperty("--mx", `${gx - r.left}px`);
+        card.style.setProperty("--my", `${gy - r.top}px`);
       }
     };
 
-    const scheduleGlow = () => {
-      if (!glowRaf) glowRaf = requestAnimationFrame(updateCardGlow);
+    const tickOrb = () => {
+      orbRaf = null;
+      const prevX = leadX;
+      const prevY = leadY;
+      leadX += (targetX - leadX) * 0.16;
+      leadY += (targetY - leadY) * 0.16;
+      const vx = leadX - prevX;
+      const vy = leadY - prevY;
+      const speed = Math.hypot(vx, vy);
+
+      if (bgOrb) {
+        const angle = speed > 0.05 ? Math.atan2(vy, vx) * (180 / Math.PI) : 0;
+        // Mild organic sway capped at 1.28x (never turns into a long oval)
+        const scaleX = Math.min(1.28, 1 + speed * 0.025);
+        const scaleY = Math.max(0.84, 1 / Math.sqrt(scaleX));
+        bgOrb.style.transform = `translate3d(${leadX.toFixed(1)}px, ${leadY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${angle.toFixed(1)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+      }
+
+      updateCardGlow(leadX, leadY);
+
+      if (active && (Math.hypot(targetX - leadX, targetY - leadY) > 0.3 || speed > 0.08)) {
+        orbRaf = requestAnimationFrame(tickOrb);
+      }
+    };
+
+    const ensureLoop = () => {
+      if (!orbRaf) orbRaf = requestAnimationFrame(tickOrb);
     };
 
     document.addEventListener("pointermove", (e) => {
-      glowX = e.clientX;
-      glowY = e.clientY;
+      targetX = e.clientX;
+      targetY = e.clientY;
+      if (!initialized) {
+        leadX = targetX;
+        leadY = targetY;
+        initialized = true;
+      }
+      active = true;
       root.style.setProperty("--glow-on", "1");
-      scheduleGlow();
+      ensureLoop();
     });
 
     document.addEventListener("pointerleave", () => {
+      active = false;
       root.style.setProperty("--glow-on", "0");
     });
 
     window.addEventListener("scroll", () => {
-      if (glowX > -9000) scheduleGlow();
+      if (initialized) updateCardGlow(leadX, leadY);
     }, { passive: true });
   }
 
@@ -596,7 +630,7 @@
       sparkleCanvas.height = sh * dpr;
       sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = Math.max(65, Math.min(140, Math.round((sw * sh) / 14600)));
+      const count = Math.max(81, Math.min(175, Math.round((sw * sh) / 11680)));
       particles = Array.from({ length: count }, (_, i) => {
         const hx = Math.random() * sw;
         const hy = Math.random() * sh;

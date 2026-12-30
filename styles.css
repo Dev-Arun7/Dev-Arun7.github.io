@@ -151,24 +151,33 @@ html[data-theme="light"] .bg-grid { opacity: 0.42; }
 
 .bg-cursor-glow {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 320px;
+  border-radius: 999px;
   pointer-events: none;
   z-index: -2;
   opacity: var(--glow-on, 0);
   transition: opacity 0.35s ease;
   background: radial-gradient(
-    540px circle at var(--gx, -999px) var(--gy, -999px),
-    rgba(94, 234, 212, 0.038),
-    rgba(129, 140, 248, 0.018) 40%,
-    transparent 72%
+    circle at 50% 50%,
+    rgba(94, 234, 212, 0.095) 0%,
+    rgba(56, 189, 248, 0.055) 42%,
+    rgba(129, 140, 248, 0.032) 68%,
+    transparent 84%
   );
+  filter: blur(28px);
+  transform: translate3d(-999px, -999px, 0) translate(-50%, -50%);
+  will-change: transform, opacity;
 }
 html[data-theme="light"] .bg-cursor-glow {
   background: radial-gradient(
-    540px circle at var(--gx, -999px) var(--gy, -999px),
-    rgba(13, 148, 136, 0.032),
-    rgba(79, 70, 229, 0.014) 40%,
-    transparent 72%
+    circle at 50% 50%,
+    rgba(13, 148, 136, 0.065) 0%,
+    rgba(2, 132, 199, 0.035) 44%,
+    rgba(79, 70, 229, 0.022) 68%,
+    transparent 84%
   );
 }
 
