@@ -901,7 +901,519 @@
   }
 
   // =========================================================================
-  // ACTIVITY REGISTRY (8 instant activities) + SHUFFLE-BAG + `i` INFO POPOVER
+  // 9. NEON PONG vs. BOT (starts instantly · window mouse · pause supported)
+  // =========================================================================
+  function mountPong(host) {
+    const best0 = store.get("pong-best", 0);
+    host.innerHTML = `
+      <div class="sp-hud mono">
+        <div class="sp-stats">
+          <span>you: <strong id="pgYou" class="c-teal tabular">0</strong></span>
+          <span>bot: <strong id="pgBot" class="sp-indigo tabular">0</strong></span>
+          <span>best streak: <strong id="pgBest" class="sp-sky tabular">${best0}</strong></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-secondary" id="pgReset">Reset</button>
+      </div>
+      <div class="sp-stage sp-fill">
+        <canvas id="pgCanvas" width="540" height="360" class="sp-canvas"></canvas>
+      </div>`;
+
+    const c = $("#pgCanvas", host), ctx = c.getContext("2d");
+    const youEl = $("#pgYou", host), botEl = $("#pgBot", host), bestEl = $("#pgBest", host);
+    let you = 0, bot = 0, streak = 0, best = best0, pY = 146, bY = 146, pH = 68;
+    let ball = {}, trail = [], raf = null, running = true;
+    const keys = { u: false, d: false };
+
+    function resetBall(dir = 1) {
+      ball = { x: c.width / 2, y: c.height / 2, vx: 4.3 * dir, vy: (Math.random() - 0.5) * 4.6, r: 6.5 };
+      trail = [];
+    }
+
+    function resetAll() {
+      you = 0; bot = 0; streak = 0;
+      youEl.textContent = "0"; botEl.textContent = "0";
+      pY = (c.height - pH) / 2; bY = pY;
+      resetBall(1);
+    }
+
+    function tick() {
+      if (!running) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+
+      if (keys.u) pY = Math.max(0, pY - 6.5);
+      if (keys.d) pY = Math.min(c.height - pH, pY + 6.5);
+
+      ball.x += ball.vx; ball.y += ball.vy;
+      trail.push({ x: ball.x, y: ball.y });
+      if (trail.length > 10) trail.shift();
+
+      if (ball.y < ball.r || ball.y > c.height - ball.r) ball.vy *= -1;
+      bY += ((ball.y - pH / 2) - bY) * 0.088;
+      bY = Math.max(0, Math.min(c.height - pH, bY));
+
+      if (ball.vx < 0 && ball.x - ball.r <= 26 && ball.x >= 10 && ball.y >= pY - 4 && ball.y <= pY + pH + 4) {
+        ball.vx = Math.min(8, Math.abs(ball.vx) * 1.05);
+        ball.vy = ((ball.y - (pY + pH / 2)) / (pH / 2)) * 5.4;
+      }
+      if (ball.vx > 0 && ball.x + ball.r >= c.width - 26 && ball.x <= c.width - 10 && ball.y >= bY - 4 && ball.y <= bY + pH + 4) {
+        ball.vx = -Math.min(8, Math.abs(ball.vx) * 1.04);
+        ball.vy = ((ball.y - (bY + pH / 2)) / (pH / 2)) * 4.9;
+      }
+
+      if (ball.x < -12) {
+        bot++; streak = 0; botEl.textContent = String(bot); resetBall(1);
+      } else if (ball.x > c.width + 12) {
+        you++; streak++; youEl.textContent = String(you);
+        if (streak > best) { best = streak; bestEl.textContent = String(best); store.set("pong-best", best); }
+        resetBall(-1);
+      }
+
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.setLineDash([6, 8]); ctx.strokeStyle = "#30363d";
+      ctx.beginPath(); ctx.moveTo(c.width / 2, 0); ctx.lineTo(c.width / 2, c.height); ctx.stroke();
+      ctx.setLineDash([]);
+
+      trail.forEach((t, i) => {
+        ctx.fillStyle = `rgba(56, 189, 248, ${((i + 1) / trail.length) * 0.42})`;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 4 * ((i + 1) / trail.length) + 1, 0, Math.PI * 2); ctx.fill();
+      });
+
+      ctx.save();
+      ctx.fillStyle = "#5eead4"; ctx.shadowColor = "#5eead4"; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.roundRect(14, pY, 10, pH, 5); ctx.fill();
+      ctx.fillStyle = "#818cf8"; ctx.shadowColor = "#818cf8";
+      ctx.beginPath(); ctx.roundRect(c.width - 24, bY, 10, pH, 5); ctx.fill();
+      ctx.fillStyle = "#f0f6fc"; ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      raf = requestAnimationFrame(tick);
+    }
+
+    const onMove = (e) => {
+      const r = c.getBoundingClientRect();
+      if (!r.height) return;
+      pY = Math.max(0, Math.min(c.height - pH, (e.clientY - r.top) * (c.height / r.height) - pH / 2));
+    };
+    const onDown = (e) => { if (e.key === "ArrowUp") { e.preventDefault(); keys.u = true; } if (e.key === "ArrowDown") { e.preventDefault(); keys.d = true; } };
+    const onUp = (e) => { if (e.key === "ArrowUp") keys.u = false; if (e.key === "ArrowDown") keys.d = false; };
+
+    $("#pgReset", host).addEventListener("click", resetAll);
+    window.addEventListener("pointermove", onMove);
+    document.addEventListener("keydown", onDown);
+    document.addEventListener("keyup", onUp);
+    resetBall(1);
+    raf = requestAnimationFrame(tick);
+    setCleanup(() => {
+      running = false; cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("keydown", onDown);
+      document.removeEventListener("keyup", onUp);
+    });
+  }
+
+  // =========================================================================
+  // 10. STACK TOWER (starts instantly · click/Space drop · blur restart)
+  // =========================================================================
+  function mountStack(host) {
+    const best0 = store.get("stack-best", 0);
+    host.innerHTML = `
+      <div class="sp-hud mono">
+        <div class="sp-stats">
+          <span>height: <strong id="stSc" class="c-teal tabular">0</strong></span>
+          <span>best: <strong id="stBest" class="sp-indigo tabular">${best0}</strong></span>
+        </div>
+      </div>
+      <div class="sp-stage sp-fill">
+        <canvas id="stCanvas" width="540" height="360" class="sp-canvas sp-crosshair"></canvas>
+        <div class="sp-overlay" id="stOv" hidden></div>
+      </div>`;
+
+    const c = $("#stCanvas", host), ctx = c.getContext("2d");
+    const ov = $("#stOv", host), scEl = $("#stSc", host), bestEl = $("#stBest", host);
+    const cols = ["#5eead4", "#38bdf8", "#818cf8", "#f472b6"];
+    let blocks = [], cur = null, score = 0, best = best0, run = false, dir = 1, raf = null;
+
+    function spawnCur() {
+      const top = blocks[blocks.length - 1];
+      cur = {
+        x: 14,
+        w: top.w,
+        y: top.y - 24,
+        c: cols[blocks.length % cols.length],
+        spd: 3.1 + Math.min(4.6, score * 0.22)
+      };
+    }
+
+    function start() {
+      cancelAnimationFrame(raf);
+      blocks = [{ x: 165, w: 210, y: 318, c: "#5eead4" }];
+      score = 0; run = true; dir = 1;
+      scEl.textContent = "0"; hideOverlay(ov);
+      spawnCur();
+      raf = requestAnimationFrame(tick);
+    }
+
+    function drop() {
+      if (!run || isPaused || !cur) return;
+      const top = blocks[blocks.length - 1];
+      const left = Math.max(top.x, cur.x);
+      const right = Math.min(top.x + top.w, cur.x + cur.w);
+      const overlap = right - left;
+      if (overlap <= 4) {
+        run = false;
+        showGameOver(ov, "Missed!", `height: ${score}`, start);
+        return;
+      }
+      blocks.push({ x: left, w: overlap, y: cur.y, c: cur.c });
+      score++; scEl.textContent = String(score);
+      if (score > best) { best = score; bestEl.textContent = String(best); store.set("stack-best", best); }
+      if (cur.y < 126) blocks.forEach((b) => { b.y += 24; });
+      spawnCur();
+    }
+
+    function tick() {
+      if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+
+      cur.x += cur.spd * dir;
+      if (cur.x + cur.w > c.width - 14) dir = -1;
+      if (cur.x < 14) dir = 1;
+
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+      for (const b of blocks) {
+        if (b.y > c.height + 30) continue;
+        ctx.fillStyle = b.c;
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, 21, 4); ctx.fill();
+      }
+      ctx.save();
+      ctx.fillStyle = cur.c; ctx.shadowColor = cur.c; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.roundRect(cur.x, cur.y, cur.w, 21, 4); ctx.fill();
+      ctx.restore();
+
+      raf = requestAnimationFrame(tick);
+    }
+
+    const onKey = (e) => {
+      if (isPaused) return;
+      if (e.code === "Space") { e.preventDefault(); if (run) drop(); }
+      else if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
+    };
+    c.addEventListener("pointerdown", drop);
+    document.addEventListener("keydown", onKey);
+    start();
+    setCleanup(() => { run = false; cancelAnimationFrame(raf); document.removeEventListener("keydown", onKey); });
+  }
+
+  // =========================================================================
+  // 11. SIMPLE NEON CAR RACING (drift.py · window mouse · pause · blur restart)
+  // =========================================================================
+  function mountDrift(host) {
+    const best0 = store.get("drift-best", 0);
+    host.innerHTML = `
+      <div class="sp-hud mono">
+        <div class="sp-stats">
+          <span>distance: <strong id="rcSc" class="c-teal tabular">0m</strong></span>
+          <span>speed: <strong id="rcSpd" class="sp-sky tabular">1.0x</strong></span>
+          <span>best: <strong id="rcBest" class="sp-indigo tabular">${best0}m</strong></span>
+        </div>
+      </div>
+      <div class="sp-stage sp-fill">
+        <canvas id="rcCanvas" width="540" height="360" class="sp-canvas"></canvas>
+        <div class="sp-overlay" id="rcOv" hidden></div>
+      </div>`;
+
+    const c = $("#rcCanvas", host), ctx = c.getContext("2d");
+    const ov = $("#rcOv", host), scEl = $("#rcSc", host), spdEl = $("#rcSpd", host), bestEl = $("#rcBest", host);
+    const roadX = 144, roadW = 252, laneW = 84;
+    const lanes = [roadX + laneW * 0.5, roadX + laneW * 1.5, roadX + laneW * 2.5];
+    let run = false, carX = lanes[1], enemies = [], dist = 0, best = best0, lineOff = 0, sp = 0, raf = null;
+    const keys = { l: false, r: false };
+
+    function drawCar(x, y, col) {
+      ctx.save();
+      ctx.fillStyle = "#161b22"; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.shadowColor = col; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.roundRect(x - 17, y - 27, 34, 54, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.roundRect(x - 11, y - 13, 22, 13, 3); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(x - 10, y + 9, 20, 8, 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function start() {
+      cancelAnimationFrame(raf);
+      run = true; carX = lanes[1]; enemies = []; dist = 0; lineOff = 0; sp = 0;
+      scEl.textContent = "0m"; spdEl.textContent = "1.0x"; hideOverlay(ov);
+      raf = requestAnimationFrame(tick);
+    }
+
+    function tick() {
+      if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+
+      const spd = 4.0 + Math.min(5.5, dist / 380);
+      dist += spd * 0.25;
+      lineOff = (lineOff + spd * 1.45) % 48;
+
+      if (keys.l) carX = Math.max(roadX + 22, carX - 6);
+      if (keys.r) carX = Math.min(roadX + roadW - 22, carX + 6);
+
+      sp++;
+      if (sp >= Math.max(22, 50 - Math.floor(dist / 65))) {
+        sp = 0;
+        // Pick a lane that won't create an impossible 3-car horizontal wall
+        const nearTop = enemies.filter((en) => en.y < 80).map((en) => en.lane);
+        const free = [0, 1, 2].filter((l) => !nearTop.includes(l));
+        if (free.length > 1) {
+          const lane = free[Math.floor(Math.random() * free.length)];
+          enemies.push({ lane, x: lanes[lane], y: -44, col: Math.random() < 0.5 ? "#ff7b72" : "#818cf8" });
+        }
+      }
+
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = "#111827"; ctx.fillRect(roadX, 0, roadW, c.height);
+      ctx.strokeStyle = "#30363d"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(roadX, 0); ctx.lineTo(roadX, c.height);
+      ctx.moveTo(roadX + roadW, 0); ctx.lineTo(roadX + roadW, c.height);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.35)"; ctx.lineWidth = 2;
+      for (let lx = roadX + laneW; lx < roadX + roadW; lx += laneW) {
+        for (let y = -48 + lineOff; y < c.height + 48; y += 48) {
+          ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx, y + 24); ctx.stroke();
+        }
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i]; en.y += spd;
+        drawCar(en.x, en.y, en.col);
+        if (Math.abs(en.x - carX) < 30 && Math.abs(en.y - 290) < 48) {
+          run = false;
+          const dm = Math.floor(dist);
+          showGameOver(ov, "Crashed!", `distance: ${dm}m`, start);
+          return;
+        }
+        if (en.y > c.height + 56) enemies.splice(i, 1);
+      }
+
+      drawCar(carX, 290, "#5eead4");
+      const dm = Math.floor(dist);
+      scEl.textContent = `${dm}m`;
+      spdEl.textContent = `${(spd / 4.0).toFixed(1)}x`;
+      if (dm > best) { best = dm; bestEl.textContent = `${best}m`; store.set("drift-best", best); }
+
+      raf = requestAnimationFrame(tick);
+    }
+
+    const onMove = (e) => {
+      const r = c.getBoundingClientRect();
+      if (!r.width) return;
+      const x = (e.clientX - r.left) * (c.width / r.width);
+      carX = Math.max(roadX + 22, Math.min(roadX + roadW - 22, x));
+    };
+    const onDown = (e) => {
+      if (e.key === "ArrowLeft") keys.l = true;
+      if (e.key === "ArrowRight") keys.r = true;
+      if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
+    };
+    const onUp = (e) => { if (e.key === "ArrowLeft") keys.l = false; if (e.key === "ArrowRight") keys.r = false; };
+
+    window.addEventListener("pointermove", onMove);
+    document.addEventListener("keydown", onDown);
+    document.addEventListener("keyup", onUp);
+    start();
+    setCleanup(() => {
+      run = false; cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("keydown", onDown);
+      document.removeEventListener("keyup", onUp);
+    });
+  }
+
+  // =========================================================================
+  // 12. METEOR DODGE (window mouse · 4-side incoming · pause · blur restart)
+  // =========================================================================
+  function mountMeteor(host) {
+    const best0 = store.get("meteor-best", 0);
+    host.innerHTML = `
+      <div class="sp-hud mono">
+        <div class="sp-stats">
+          <span>time: <strong id="mtSc" class="c-teal tabular">0.0s</strong></span>
+          <span>best: <strong id="mtBest" class="sp-indigo tabular">${best0.toFixed(1)}s</strong></span>
+        </div>
+      </div>
+      <div class="sp-stage sp-fill">
+        <canvas id="mtCanvas" width="540" height="360" class="sp-canvas"></canvas>
+        <div class="sp-overlay" id="mtOv" hidden></div>
+      </div>`;
+
+    const c = $("#mtCanvas", host), ctx = c.getContext("2d");
+    const ov = $("#mtOv", host), scEl = $("#mtSc", host), bestEl = $("#mtBest", host);
+    let run = false, px = 270, py = 180, meteors = [], elapsed = 0, best = best0, sp = 0, raf = null;
+
+    function start() {
+      cancelAnimationFrame(raf);
+      run = true; meteors = []; elapsed = 0; sp = 0;
+      scEl.textContent = "0.0s"; hideOverlay(ov);
+      raf = requestAnimationFrame(tick);
+    }
+
+    function tick() {
+      if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+
+      elapsed += 1 / 60;
+      sp++;
+      if (sp >= Math.max(12, 32 - Math.floor(elapsed * 0.75))) {
+        sp = 0;
+        const side = Math.floor(Math.random() * 4);
+        const x = side === 0 ? -16 : side === 1 ? c.width + 16 : Math.random() * c.width;
+        const y = side === 2 ? -16 : side === 3 ? c.height + 16 : Math.random() * c.height;
+        const ang = Math.atan2(py - y, px - x) + (Math.random() - 0.5) * 0.34;
+        const spd = 2.5 + Math.random() * 1.5 + Math.min(3.8, elapsed * 0.08);
+        meteors.push({
+          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          r: 8 + Math.random() * 8,
+          col: Math.random() < 0.5 ? "#ff7b72" : "#818cf8"
+        });
+      }
+
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i]; m.x += m.vx; m.y += m.vy;
+        ctx.save(); ctx.fillStyle = m.col; ctx.shadowColor = m.col; ctx.shadowBlur = 11;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        if (Math.hypot(m.x - px, m.y - py) < m.r + 7) {
+          run = false;
+          showGameOver(ov, "Hit!", `survived: ${elapsed.toFixed(1)}s`, start);
+          return;
+        }
+        if (m.x < -40 || m.x > c.width + 40 || m.y < -40 || m.y > c.height + 40) meteors.splice(i, 1);
+      }
+
+      ctx.save(); ctx.fillStyle = "#5eead4"; ctx.shadowColor = "#5eead4"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+      scEl.textContent = `${elapsed.toFixed(1)}s`;
+      if (elapsed > best) {
+        best = elapsed;
+        bestEl.textContent = `${best.toFixed(1)}s`;
+        store.set("meteor-best", Math.round(best * 10) / 10);
+      }
+      raf = requestAnimationFrame(tick);
+    }
+
+    const onMove = (e) => {
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      px = Math.max(12, Math.min(c.width - 12, (e.clientX - r.left) * (c.width / r.width)));
+      py = Math.max(12, Math.min(c.height - 12, (e.clientY - r.top) * (c.height / r.height)));
+    };
+    const onKey = (e) => { if (e.key === "Enter" && !run) { e.preventDefault(); start(); } };
+
+    window.addEventListener("pointermove", onMove);
+    document.addEventListener("keydown", onKey);
+    start();
+    setCleanup(() => {
+      run = false; cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("keydown", onKey);
+    });
+  }
+
+  // =========================================================================
+  // 13. PACKET RUNNER (Dino Jump · click/Space/↑ · pause · blur restart)
+  // =========================================================================
+  function mountRunner(host) {
+    const best0 = store.get("runner-best", 0);
+    host.innerHTML = `
+      <div class="sp-hud mono">
+        <div class="sp-stats">
+          <span>score: <strong id="rnSc" class="c-teal tabular">0</strong></span>
+          <span>best: <strong id="rnBest" class="sp-indigo tabular">${best0}</strong></span>
+        </div>
+      </div>
+      <div class="sp-stage sp-fill">
+        <canvas id="rnCanvas" width="540" height="360" class="sp-canvas sp-crosshair"></canvas>
+        <div class="sp-overlay" id="rnOv" hidden></div>
+      </div>`;
+
+    const c = $("#rnCanvas", host), ctx = c.getContext("2d");
+    const ov = $("#rnOv", host), scEl = $("#rnSc", host), bestEl = $("#rnBest", host);
+    const groundY = 278;
+    let run = false, ry = groundY, rvy = 0, obs = [], score = 0, best = best0, sp = 0, raf = null;
+
+    function start() {
+      cancelAnimationFrame(raf);
+      run = true; ry = groundY; rvy = 0; obs = []; score = 0; sp = 0;
+      scEl.textContent = "0"; hideOverlay(ov);
+      raf = requestAnimationFrame(tick);
+    }
+
+    function jump() {
+      if (!run || isPaused) return;
+      if (ry >= groundY - 2) rvy = -12.2;
+    }
+
+    function tick() {
+      if (!run) return;
+      if (isPaused) { raf = requestAnimationFrame(tick); return; }
+
+      const spd = 4.9 + Math.min(5.2, score / 180);
+      rvy += 0.64;
+      ry = Math.min(groundY, ry + rvy);
+      score += spd * 0.14;
+      sp++;
+
+      if (sp >= Math.max(40, 76 - Math.floor(score / 25))) {
+        sp = 0;
+        const h = 26 + Math.random() * 28;
+        obs.push({ x: c.width + 20, w: 18 + Math.random() * 14, h });
+      }
+
+      ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = "#30363d"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, groundY + 15); ctx.lineTo(c.width, groundY + 15); ctx.stroke();
+
+      // Player cube
+      ctx.save(); ctx.fillStyle = "#5eead4"; ctx.shadowColor = "#5eead4"; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.roundRect(82, ry - 15, 30, 30, 7); ctx.fill(); ctx.restore();
+
+      for (let i = obs.length - 1; i >= 0; i--) {
+        const o = obs[i]; o.x -= spd;
+        ctx.save(); ctx.fillStyle = "#818cf8"; ctx.shadowColor = "#818cf8"; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.roundRect(o.x, groundY + 15 - o.h, o.w, o.h, 4); ctx.fill(); ctx.restore();
+        if (108 > o.x && 86 < o.x + o.w && ry + 13 > groundY + 15 - o.h) {
+          run = false;
+          const s = Math.floor(score);
+          showGameOver(ov, "Crashed!", `score: ${s}`, start);
+          return;
+        }
+        if (o.x < -40) obs.splice(i, 1);
+      }
+
+      const s = Math.floor(score);
+      scEl.textContent = String(s);
+      if (s > best) { best = s; bestEl.textContent = String(best); store.set("runner-best", best); }
+      raf = requestAnimationFrame(tick);
+    }
+
+    const onKey = (e) => {
+      if (isPaused) return;
+      if (e.code === "Space" || e.key === "ArrowUp") { e.preventDefault(); jump(); }
+      else if (e.key === "Enter" && !run) { e.preventDefault(); start(); }
+    };
+    c.addEventListener("pointerdown", jump);
+    document.addEventListener("keydown", onKey);
+    start();
+    setCleanup(() => { run = false; cancelAnimationFrame(raf); document.removeEventListener("keydown", onKey); });
+  }
+
+  // =========================================================================
+  // ACTIVITY REGISTRY (13 instant activities) + SHUFFLE-BAG + `i` INFO POPOVER
   // =========================================================================
   const activities = [
     { id: "breakout", label: "breakout", info: "Move mouse (or ← / →) to bounce the ball and smash 500, 404, CORS & BUG bricks.", mount: mountBreakout },
@@ -911,7 +1423,12 @@
     { id: "typing", label: "typing_test", info: "Type the lowercase letters as fast as you can — live speed updates in real time.", mount: mountTyping },
     { id: "reaction", label: "reaction_ms", info: "Wait until the box flashes teal, then click as fast as possible!", mount: mountReaction },
     { id: "smile", label: "say_hi", info: "Enter your name and press Continue.", mount: mountSmile },
-    { id: "aim", label: "aim_trainer", info: "Click each breathing bubble before its ring runs out. More appear as you score!", mount: mountAimTrainer }
+    { id: "aim", label: "aim_trainer", info: "Click each breathing bubble before its ring runs out. More appear as you score!", mount: mountAimTrainer },
+    { id: "pong", label: "pong.py", info: "Move mouse (or ↑ / ↓) to outplay the indigo AI bot and build a win streak.", mount: mountPong },
+    { id: "stack", label: "stack.py", info: "Click or press Space to drop the sliding bar on top. Any overhang gets sliced off!", mount: mountStack },
+    { id: "drift", label: "drift.py", info: "Move mouse (or ← / →) to dodge oncoming neon traffic as speed climbs!", mount: mountDrift },
+    { id: "meteor", label: "meteor.py", info: "Move your cursor anywhere to dodge incoming neon meteors from all 4 sides!", mount: mountMeteor },
+    { id: "runner", label: "runner.py", info: "Click or press Space / ↑ to jump over glowing firewall spikes!", mount: mountRunner }
   ];
 
   let bag = [];
