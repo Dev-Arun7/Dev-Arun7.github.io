@@ -1361,6 +1361,7 @@ html[data-theme="light"] .pipeline-detail {
 
 /* ---------------- Surprise ✦ Navbar Link & Modal ---------------- */
 .surprise-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1393,7 +1394,15 @@ html[data-theme="light"] .pipeline-detail {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  animation: surpriseWipe 5.9s ease-in-out infinite;
+}
+.surprise-wipe.do-wipe {
+  animation: surpriseWipeOnce 0.88s ease-in-out forwards;
+}
+.surprise-twinkle-star {
+  position: absolute;
+  pointer-events: none;
+  line-height: 1;
+  z-index: 4;
 }
 
 .mobile-surprise-link {
@@ -2140,11 +2149,11 @@ html[data-theme="light"] .pipeline-detail {
   0% { opacity: 1; transform: scale(1) translateY(0); }
   100% { opacity: 0; transform: scale(0.94) translateY(8px); }
 }
-@keyframes surpriseWipe {
-  0%, 84.7%, 100% { clip-path: inset(-12px -12px -12px -12px); opacity: 1; }
-  91.5% { clip-path: inset(-12px -12px -12px 115%); opacity: 0.35; }
-  92%   { clip-path: inset(-12px 115% -12px -12px); opacity: 0.35; }
-  99%   { clip-path: inset(-12px -12px -12px -12px); opacity: 1; }
+@keyframes surpriseWipeOnce {
+  0%   { clip-path: inset(-12px -12px -12px -12px); opacity: 1; }
+  45%  { clip-path: inset(-12px -12px -12px 115%); opacity: 0.35; }
+  48%  { clip-path: inset(-12px 115% -12px -12px); opacity: 0.35; }
+  100% { clip-path: inset(-12px -12px -12px -12px); opacity: 1; }
 }
 
 /* ---------------- Responsive ---------------- */
