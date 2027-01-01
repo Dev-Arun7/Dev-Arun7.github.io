@@ -1711,9 +1711,26 @@ html[data-theme="light"] .sp-another-btn.is-hinting {
   padding: 20px;
 }
 .sp-overlay[hidden] { display: none; }
-.sp-restart-btn {
+.sp-ov-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: 4px;
-  padding: 8px 20px;
+}
+.sp-restart-btn,
+.sp-next-btn {
+  padding: 8px 18px;
+}
+.sp-next-btn {
+  background: rgba(22, 27, 34, 0.88);
+  border-color: rgba(94, 234, 212, 0.42);
+  color: #f0f6fc;
+}
+.sp-next-btn:hover {
+  border-color: #5eead4;
+  color: #5eead4;
 }
 .sp-typing-stage {
   padding: 28px;

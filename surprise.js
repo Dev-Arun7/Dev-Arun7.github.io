@@ -53,13 +53,21 @@
     ov.innerHTML = `
       <div class="sp-ov-title mono sp-red">${title}</div>
       <div class="sp-ov-sub mono">${scoreLine}</div>
-      <button type="button" class="btn btn-primary btn-sm sp-restart-btn">Restart</button>`;
+      <div class="sp-ov-actions">
+        <button type="button" class="btn btn-primary btn-sm sp-restart-btn">Restart</button>
+        <button type="button" class="btn btn-secondary btn-sm sp-next-btn">Next game →</button>
+      </div>`;
     ov.hidden = false;
     ov.style.display = "flex";
     const btn = ov.querySelector(".sp-restart-btn");
     btn?.addEventListener("click", (e) => {
       e.stopPropagation();
       onRestart();
+    });
+    const nextBtn = ov.querySelector(".sp-next-btn");
+    nextBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openSurprise();
     });
   }
 
